@@ -126,6 +126,8 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
   <header class="hd"><h1 style="font-size:24px;letter-spacing:-.02em">Pedidos</h1><button class="loc" data-act="loc"><span class="locTxt">Todo Chile</span></button></header>
   <p style="margin:0 18px;color:var(--mut);font-size:14px">Personas de tu zona que buscan ayuda. Si haces ese trabajo, escríbeles.</p>
   <div class="sec" style="padding-top:12px"><button class="btn full" data-act="req">+ Publicar un pedido</button></div>
+  <div class="sec" id="secTrab"><h2>Mis servicios <small>solicitudes, chats y reseñas</small></h2><div class="list" id="meTrab"></div></div>
+  <div class="sec"><h2>Mis pedidos</h2><div class="list" id="meReq"></div></div>
   <div class="sec"><h2><span id="rTitle">Pedidos recientes</span><small id="rCount"></small></h2><div class="list" id="rList"></div></div>
 </section>
 
@@ -135,9 +137,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
   <div class="sec" id="meBox"></div>
   <div class="sec"><h2>Verificación</h2><div id="meVer"></div></div>
   <div class="sec" id="secBol" hidden><h2>Mi bolsa <small>recarga y paga servicios</small></h2><div id="meBol"></div></div>
-  <div class="sec"><h2>Mis servicios <small>solicitudes y chats</small></h2><div class="list" id="meTrab"></div></div>
   <div class="sec"><h2>Tu plan <small>para prestadores</small></h2><div class="list" id="mePlan"></div></div>
-  <div class="sec"><h2>Mis pedidos</h2><div class="list" id="meReq"></div></div>
   <div class="sec"><h2>Seguridad</h2><div id="meSeg"></div></div>
   <div class="sec" id="secAdm" hidden><h2>Administrador <small>solo tú lo ves</small></h2><div class="list" id="meAdm"></div></div>
   <div class="sec"><h2>Cómo funciona</h2>
@@ -156,7 +156,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 .nav button{border:0;background:none;display:grid;justify-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--mut);min-height:56px}
 .nav button svg{width:24px;height:24px}
 .nav button[aria-current=page]{color:var(--acc)}
-.nav button[data-tab=vMe]{position:relative}
+.nav button{position:relative}
 .nav button[data-n]::after{content:attr(data-n);position:absolute;top:4px;right:50%;margin-right:-22px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;line-height:18px;text-align:center}
 .alertj{display:block;width:calc(100% - 36px);border:0;text-align:left;background:#0c1511;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
 .nav .plus{justify-self:center;width:56px;height:56px;border-radius:20px;background:var(--acc);color:#fff;box-shadow:0 8px 18px #1B4D3A66;margin-top:-26px;display:grid;place-items:center}
@@ -447,14 +447,16 @@ function drawDet(){
   ${o.disponibilidad?`<h3 style="font-size:15px;margin:16px 0 4px">Disponibilidad</h3><div style="font-size:14px">${esc(o.disponibilidad)}</div>`:''}
   ${cov.length?`<h3 style="font-size:15px;margin:16px 0 4px">También atiende en</h3><div style="font-size:14px;color:var(--mut)">${esc(cov.join(', '))}</div>`:''}
   <h3 style="font-size:15px;margin:18px 0 8px">Reseñas</h3><div class="list" style="gap:8px">${l.length?l.map(r=>`<div class="rv"><span class="st">${'★'.repeat(r.e)}<i style="color:var(--line)">${'★'.repeat(5-r.e)}</i></span> <small style="color:var(--mut)">${r.by===me?'Tu reseña · ':''}${esc(fdate(r.f))}</small>${r.t?`<div>${esc(r.t)}</div>`:''}</div>`).join(''):'<div class="rv" style="color:var(--mut)">Todavía no tiene reseñas.</div>'}</div>
-  ${can?`<form id="fRev" style="margin-top:14px"><b style="font-size:13px">${myRev[o._id]?'Edita tu calificación':'¿Te hizo un trabajo? Califícalo'}</b><div class="stars" role="radiogroup" aria-label="Estrellas">${[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="${n===rVal}" aria-label="${n} estrellas" data-n="${n}" class="${n<=rVal?'on':''}">★</button>`).join('')}</div><textarea id="rTxt" rows="2" maxlength="300" placeholder="¿Cómo fue el trabajo?"></textarea><p class="err" id="rErr"></p><button class="btn full" id="rOk">Guardar reseña</button></form>`:''}
+  ${can?`<form id="fRev" style="margin-top:14px"><b style="font-size:13px">${myRev[o._id]?'Edita tu calificación':'¿Te hizo un trabajo? Califícalo'}</b><div class="stars" role="radiogroup" aria-label="Estrellas">${[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="${n===rVal}" aria-label="${n} de 5: ${STARL[n]}" data-n="${n}" class="${n<=rVal?'on':''}">★</button>`).join('')}</div><div style="font-size:13px;color:var(--mut);margin:-2px 0 8px">${rVal?`<b style="color:var(--ink)">${rVal} de 5 · ${STARL[rVal]}</b>`:'1 estrella = pésimo · 5 estrellas = servicio perfecto'}</div><textarea id="rTxt" rows="2" maxlength="300" placeholder="¿Cómo fue el trabajo?"></textarea><p class="err" id="rErr"></p><button class="btn full" id="rOk">${revOk===o._id?'¡Gracias por tu reseña! Guardar cambios':'Guardar reseña'}</button></form>
+  ${myRev[o._id]&&myRev[o._id].e>=4?`<a class="btn alt full" style="margin-top:8px" href="${esc(recLink(jobs().find(x=>x._cli===me&&x.prov===o._id&&x.estado==='confirmado')||{cat:(o.servicios||[])[0]?.cat},o))}" target="_blank" rel="noopener">📣 Recomendar a ${esc(o.nombre)}</a>`:''}`:''}
   ${!can&&o._id!==me&&!o.ejemplo?'<div class="note" style="margin:12px 0 0">Podrás calificar cuando completes un servicio con este vecino en la app.</div>':''}
   ${owner&&!o.ejemplo?`<div class="rq" style="margin-top:14px"><b style="font-size:13px">Administrador: planes pagados</b><small style="color:var(--mut)">Úsalo cuando el vecino te pague por transferencia.</small><div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(PLANES).map(([k,p])=>`<button class="btn alt" data-act="adm" data-id="${esc(o._id)}" data-k="${k}">${isOn(o,k)?'Quitar '+esc(p.n):'+'+p.dias+' días '+esc(p.n)}</button>`).join('')}</div></div>`:''}
   ${owner&&o._id!==me?`<button class="lnk" data-act="del" data-id="${esc(o._id)}" style="display:block;margin:10px auto 0">Quitar este perfil (administrador)</button>`:''}
   ${o._id!==me&&!o.ejemplo&&me?`<div class="rowb" style="justify-content:center;margin-top:10px"><button class="lnk" data-act="rep" data-t="perfil" data-id="${esc(o._id)}" data-nom="${esc(o.nombre)}">Reportar perfil</button><button class="lnk" data-act="blk" data-id="${esc(o._id)}">Bloquear</button></div>`:''}`;
   const t=$('rTxt');if(t)t.value=rTxtDraft??(myRev[o._id]?.t||'');
 }
-let rTxtDraft=null;
+let rTxtDraft=null,revOk=null;
+const STARL=['','Pésimo','Malo','Regular','Bueno','Perfecto'];
 $('det').addEventListener('input',e=>{if(e.target.id==='rTxt')rTxtDraft=e.target.value});
 $('det').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){rVal=+b.dataset.n;drawDet()}});
 $('det').addEventListener('submit',async e=>{
@@ -462,7 +464,7 @@ $('det').addEventListener('submit',async e=>{
   if(!db||!me){$('rErr').textContent='Inicia sesión para calificar.';return}
   if(!done.has(me+'>'+detId)){$('rErr').textContent='Solo puedes calificar después de un servicio completado.';return}
   $('rOk').disabled=true;
-  try{await db.doc('resenas/'+me).set({r:{...myRev,[detId]:{e:rVal,t:($('rTxt').value||'').trim(),f:today()}}});rTxtDraft=null;$('rOk').textContent='¡Gracias!'}catch(x){$('rErr').textContent=errMsg(x);$('rOk').disabled=false}
+  try{await db.doc('resenas/'+me).set({r:{...myRev,[detId]:{e:rVal,t:($('rTxt').value||'').trim(),f:today()}}});rTxtDraft=null;revOk=detId;drawDet()}catch(x){$('rErr').textContent=errMsg(x);$('rOk').disabled=false}
 });
 
 /* acciones */
@@ -618,16 +620,16 @@ function confirmBot(){
 async function sendBot(d){
   if(!db||!me){$('cX').click();openLogin('Inicia sesión para pedir una hora.');return}
   if(!d.prov||!d.prov.id){bub('No encontré a ese vecino. Intenta de nuevo.','bot');return openBot({nom:d.nom})}
-  const mine=myJobs();if(mine.length>=50){bub('Tienes demasiados servicios guardados. Borra algunos terminados en Mi cuenta.','bot');return}
+  const mine=myJobs();if(mine.length>=50){bub('Tienes demasiados servicios guardados. Borra algunos terminados en Pedidos.','bot');return}
   const j={id:nid(),prov:d.prov.id,cat:d.cat,cuando:`${d.diaL} a las ${d.hora}`,sector:d.com,detalle:'Hora pedida con Fixy',pago:'directo',monto:0,estado:'activo',creado:today(),nomCli:d.nom,msgs:[],ped:''};
   const w=bub('Enviando…','bot typing');
   try{await saveMyJobs([j,...mine]);w.remove()}catch(x){w.remove();bub(errMsg(x),'bot');return ask('¿Intento de nuevo?',[{l:'Sí',v:1},{l:'Cerrar',v:0}],null,v=>v?sendBot(d):$('cX').click())}
-  bub(`¡Listo! Le envié tu solicitud a ${d.prov.nombre} para el ${d.diaL} a las ${d.hora}.\nCuando la acepte, coordinan por el chat. La ves en Mi cuenta → Mis servicios.`,'bot');
+  bub(`¡Listo! Le envié tu solicitud a ${d.prov.nombre} para el ${d.diaL} a las ${d.hora}.\nCuando la acepte, coordinan por el chat. La ves en Pedidos → Mis servicios.`,'bot');
   ask('¿Algo más?',[{l:'Ver mi solicitud',v:2},{l:'Pedir otra hora',v:1},{l:'Cerrar',v:0}],null,v=>{if(v===1)return openBot({nom:d.nom});$('cX').click();if(v===2)openTrab(me+'~'+j.id)});
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
-  if(b.dataset.act==='gome'){document.querySelector('.nav [data-tab=vMe]').click();setTimeout(()=>{const t=$('meTrab');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})},80)}
+  if(b.dataset.act==='gome'){document.querySelector('.nav [data-tab=vReq]').click();setTimeout(()=>{const t=$('meTrab');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})},80)}
   if(b.dataset.act==='bot')openBot({});
   if(b.dataset.act==='botp'){const o=ofs.find(x=>x._id===detId);if(!o)return;const s=(o.servicios||[])[0];closeSh();
     const go=cat=>{const sv=(o.servicios||[]).find(x=>x.cat===cat);openBot({cat,com:o.comuna,reg:o.region,prov:{id:o._id,nombre:o.nombre,precio:sv&&+sv.precio>0?+sv.precio:0}})};
@@ -697,10 +699,10 @@ function renderSafe(){
    ${M.penC.map(r=>`<div class="res"><span class="meta">Recarga de ${esc(clp(+r.m))} por confirmar</span><button class="lnk" data-act="crec" data-id="${esc(r.id)}">Anular</button></div>`).join('')}
    ${M.penR.map(r=>`<div class="res"><span class="meta">Retiro de ${esc(clp(+r.m))} en proceso</span><button class="lnk" data-act="cret" data-id="${esc(r.id)}">Anular</button></div>`).join('')}</div>`}
   const J=ok?jobs().filter(j=>j._cli===me||j.prov===me).sort((a,b)=>String(b.creado).localeCompare(String(a.creado))):[];
-  const nNew=J.filter(j=>j.prov===me&&stOf(j,true)[0]==='Nueva solicitud').length,nConf=J.filter(j=>j._cli===me&&stOf(j,false)[0]==='Confirma que se hizo').length,nAll=nNew+nConf;
-  const tabMe=document.querySelector('.nav [data-tab=vMe]');if(tabMe){if(nAll)tabMe.setAttribute('data-n',nAll>9?'9+':String(nAll));else tabMe.removeAttribute('data-n')}
-  $('alertJ').hidden=!nAll;$('alertJ').textContent=!nAll?'':(nNew?`🔔 Tienes ${nNew} solicitud${nNew>1?'es':''} nueva${nNew>1?'s':''} de servicio. `:'')+(nConf?`✅ ${nConf} servicio${nConf>1?'s':''} por confirmar. `:'')+'Toca para ver →';
-  $('meTrab').innerHTML=!ok?'':J.length?J.slice(0,30).map(jobCard).join(''):'<div class="empty" style="padding:18px">Cuando solicites o recibas un servicio, aparece aquí con su chat.</div>';
+  const nNew=J.filter(j=>j.prov===me&&stOf(j,true)[0]==='Nueva solicitud').length,nConf=J.filter(j=>j._cli===me&&j.estado==='activo'&&j.pe==='terminado').length,nAll=nNew+nConf;
+  const tabMe=document.querySelector('.nav [data-tab=vReq]');if(tabMe){if(nAll)tabMe.setAttribute('data-n',nAll>9?'9+':String(nAll));else tabMe.removeAttribute('data-n')}
+  $('alertJ').hidden=!nAll;$('alertJ').textContent=!nAll?'':(nNew?`🔔 Tienes ${nNew} solicitud${nNew>1?'es':''} nueva${nNew>1?'s':''} de servicio. `:'')+(nConf?`✅ ${nConf} servicio${nConf>1?'s':''} listo${nConf>1?'s':''}: toca Hecho y deja tu reseña. `:'')+'Toca para ver →';
+  $('meTrab').innerHTML=!ok?'<div class="empty" style="padding:18px">Entra a tu cuenta para ver tus solicitudes.</div>':J.length?J.slice(0,30).map(jobCard).join(''):'<div class="empty" style="padding:18px">Cuando solicites o recibas un servicio, aparece aquí con su chat.</div>';
   $('meSeg').innerHTML=!ok?'':`<div class="sbox">${blk.length?`<b style="font-size:14px">Bloqueados</b>${blk.map(u=>`<div class="res"><span>${esc(nomOf(u))}</span><button class="lnk" data-act="unblk" data-id="${esc(u)}">Desbloquear</button></div>`).join('')}`:'<span style="color:var(--mut);font-size:14px">No has bloqueado a nadie.</span>'}
    <button class="btn alt full" data-act="legal">Términos y privacidad</button><button class="lnk" data-act="delacc">Eliminar mi cuenta y mis datos</button></div>`;
   $('secAdm').hidden=!(ok&&owner);
@@ -751,6 +753,8 @@ $('shSol').addEventListener('submit',async e=>{
   try{await saveMyJobs([j,...mine]);openTrab(me+'~'+j.id)}catch(x){err.textContent=errMsg(x);$('sOk').disabled=false}
 });
 /* servicio: estado, chat y acciones */
+const recLink=(j,o)=>'https://wa.me/?text='+encodeURIComponent(`Te recomiendo a ${o?o.nombre:'este vecino'} para ${((CAT[j.cat]||{}).n||'servicios del hogar').toLowerCase()}${o&&o.comuna?' en '+o.comuna:''}. Me hizo un muy buen trabajo. Lo encuentras en Fixa: https://fixaapp.cl`);
+const openRev=id=>{revOk=null;detId=id;rVal=myRev[id]?.e||0;rTxtDraft=null;openSh('det');drawDet();setTimeout(()=>{const f=$('fRev');if(f)f.scrollIntoView({behavior:'smooth',block:'center'})},120)};
 function openTrab(k){trKey=k;openSh('trab');drawTrab()}
 function drawTrab(){
   const box=$('shTrab'),j=jobs().find(x=>x.key===trKey);
@@ -763,19 +767,21 @@ function drawTrab(){
   let act='';
   if(P&&open&&!j.pe)act=btn('tacc','Aceptar')+btn('trech','Rechazar','alt');
   if(P&&open&&j.pe==='aceptado')act=btn('tterm','Marcar como terminado');
-  if(!P&&open&&j.pe!=='terminado')act=btn('tcanc','Cancelar solicitud','alt');
-  if(!P&&open&&j.pe==='terminado')act=btn('tconf',j.pago==='bolsa'&&valid?'Confirmar y liberar '+esc(clp(+j.monto)):'Confirmar que se hizo');
-  if(!P&&j.estado==='confirmado'&&o&&!myRev[j.prov])act=`<button class="btn full" data-act="det" data-id="${esc(j.prov)}">Calificar a ${esc(o.nombre)}</button>`;
+  if(!P&&open)act=(j.pe==='aceptado'||j.pe==='terminado')?btn('tconf','✅ Hecho')+(j.pe==='aceptado'?btn('tcanc','Cancelar','alt'):''):btn('tcanc','Cancelar solicitud','alt');
+  const mr=myRev[j.prov],nomP=o?o.nombre:nomOf(j.prov);
+  if(!P&&j.estado==='confirmado'&&o&&!mr)act=`<button class="btn full" data-act="calif" data-id="${esc(j.prov)}">⭐ Califica a ${esc(nomP)}</button>`;
+  if(!P&&j.estado==='confirmado'&&mr)act=(mr.e>=4?`<a class="btn full" href="${esc(recLink(j,o))}" target="_blank" rel="noopener">📣 Recomendar a ${esc(nomP)}</a>`:'')+`<button class="btn alt full" style="margin-top:8px" data-act="calif" data-id="${esc(j.prov)}">Tu reseña: ${'★'.repeat(mr.e)} · Editar</button>`;
+  const hint=!P&&open&&j.pe==='aceptado'?'Cuando el trabajo esté listo, toca <b>Hecho</b> para calificar a '+esc(nomP)+'.':!P&&open&&j.pe==='terminado'?esc(nomP)+' marcó el trabajo como terminado. Toca <b>Hecho</b> para confirmarlo y dejar tu reseña.':'';
   const pay=j.pago!=='bolsa'?'Directo entre vecinos':j.estado==='cancelado'||j.pe==='rechazado'?'Bolsa: el monto volvió al saldo':!valid?'Bolsa: saldo insuficiente, pago no válido':j.estado==='confirmado'?'Bolsa: '+clp(+j.monto)+' liberado':'Bolsa: '+clp(+j.monto)+' retenido hasta confirmar';
-  const sh=`Te aviso por seguridad: tengo un servicio de ${(CAT[j.cat]||{}).n||'hogar'} con ${o?o.nombre:'un vecino'} de Fixa${o&&o.comuna?' ('+o.comuna+')':''}, ${j.cuando||'hoy'}. Código ${String(j.id).toUpperCase()}.`;
   const w=!P&&ch.tel?wa(ch.tel,'Hola, te escribo por el servicio de Fixa.'):'';
   box.innerHTML=`<h2>${esc(c.n)}</h2><div class="meta" style="font-size:14px;margin-bottom:8px">${P?'Cliente: '+esc(j.nomCli||'Vecino'):'Con '+esc(nomOf(j.prov))+' '+vb(o)}</div>
   <span class="stt ${k}">${esc(l)}</span>
   <div class="rq" style="margin-top:12px;font-size:14px">${j.cuando?`<div><b>Cuándo:</b> ${esc(j.cuando)}</div>`:''}${j.sector?`<div><b>Sector:</b> ${esc(j.sector)}</div>`:''}${j.detalle?`<div><b>Detalle:</b> ${esc(j.detalle)}</div>`:''}<div><b>Pago:</b> ${esc(pay)}</div></div>
-  ${act?`<div class="rowb" style="margin-top:12px">${act}</div>`:''}
+  ${hint?`<div class="note" style="margin:12px 0 0">${hint}</div>`:''}
+  ${act?`<div class="rowb" style="margin-top:12px;flex-wrap:wrap">${act}</div>`:''}
   ${talk?`<h3 style="font-size:15px;margin:16px 0 8px">Chat</h3><div class="cmsg" id="tMs">${ms.length?ms.map(m=>`<div class="bub ${m.w===mw?'me':'bot'}">${esc(m.t)}</div>`).join(''):'<small style="color:var(--mut)">Escribe para coordinar. Da tu dirección exacta solo aquí.</small>'}</div>
    <form id="fT" style="display:flex;gap:8px;margin-top:8px"><input id="tIn" maxlength="300" autocomplete="off" placeholder="Escribe un mensaje…" aria-label="Mensaje" style="flex:1;width:auto"><button class="btn">Enviar</button></form>
-   <div class="rowb" style="margin-top:10px"><a class="btn alt" style="flex:1" href="${esc('https://wa.me/?text='+encodeURIComponent(sh))}" target="_blank" rel="noopener">Compartir con un familiar</a>${w?`<a class="btn alt" style="flex:1" href="${esc(w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div>`
+   ${w?`<div class="rowb" style="margin-top:10px"><a class="btn alt" style="flex:1" href="${esc(w)}" target="_blank" rel="noopener">Escribir por WhatsApp</a></div>`:''}`
    :open?'<div class="note" style="margin:12px 0 0">El chat se abre cuando el vecino acepte la solicitud.</div>':''}
   <p style="color:var(--mut);font-size:12.5px;margin:14px 0 0">Nunca entregues claves ni datos bancarios por chat. Si algo sale mal, repórtalo.</p>
   <div style="text-align:center"><button class="lnk" data-act="rep" data-t="servicio" data-id="${esc(P?j._cli:j.prov)}" data-nom="${esc(P?(j.nomCli||''):nomOf(j.prov))}">Reportar un problema</button></div>`;
@@ -918,7 +924,8 @@ document.addEventListener('click',async e=>{
   else if(a==='blk'){try{await setBlk([...new Set([...blk,b.dataset.id])]);closeSh()}catch(x){}}
   else if(a==='unblk'){try{await setBlk(blk.filter(u=>u!==b.dataset.id))}catch(x){}}
   else if(a==='tacc'||a==='trech'||a==='tterm'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;b.disabled=true;try{await setProv(j.key,{e:a==='tacc'?'aceptado':a==='trech'?'rechazado':'terminado'});if(a==='tacc')await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,tel:(myPriv||{}).telefono||''},{merge:true})}catch(x){b.disabled=false}}
-  else if(a==='tcanc'||a==='tconf'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;b.disabled=true;try{await setCli(j.id,{estado:a==='tcanc'?'cancelado':'confirmado'})}catch(x){b.disabled=false}}
+  else if(a==='tcanc'||a==='tconf'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;b.disabled=true;try{await setCli(j.id,{estado:a==='tcanc'?'cancelado':'confirmado',...(a==='tconf'?{hecho:today()}:{})});if(a==='tconf'){done.add(me+'>'+j.prov);openRev(j.prov)}}catch(x){b.disabled=false}}
+  else if(a==='calif'){openRev(b.dataset.id)}
   else if(a==='crec'||a==='cret'){const k=a==='crec'?'rec':'ret',cur=myBol||{};try{await db.doc('bolsa/'+me).set({rec:cur.rec||[],ret:cur.ret||[],[k]:(cur[k]||[]).filter(r=>r.id!==b.dataset.id)})}catch(x){}}
   else if(a==='delgo'){if(!$('dOk').checked){$('dE').textContent='Marca la casilla para confirmar.';return}b.disabled=true;b.textContent='Eliminando…';
     try{const okL=ledger().ok,del=async p=>{try{await db.doc(p).delete()}catch(x){}};
