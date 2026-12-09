@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixa</title>
+<meta name="description" content="Prototipo de app móvil para encontrar vecinos que ofrecen servicios para la casa por comuna, como pasto, lavado de autos, piscinas y cuidado de perros. Se puede buscar, ver perfiles verificados con reseñas, publicar pedidos, solicitar servicios con chat, pagar con una bolsa de saldo, reportar o bloquear, tomar hora con un asistente y destacar el perfil con planes Pro y Destacado. Diseño verde esmeralda dentro de un marco de celular; es un marketplace de servicios del hogar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: app de barrio moderna, rápida y confiable. IDEA: una app nativa real dentro del teléfono, con navegación inferior y hojas deslizables.
+   PICTURE: la propia app en un marco de celular; tarjeta destacada con casa y hojas. COLOUR: verde bosque Fixa #1B4D3A, crema, dorado #EBCB8B y destello rojo #D92B3A; noche verde muy oscuro.
+   TYPE: Plus Jakarta Sans 800/700/500/400. LAYOUT: marco 390x844 centrado en escritorio, pantalla completa en el teléfono. */
+:root{color-scheme:light dark;--bg:light-dark(#F1E9DB,#070b09);--app:light-dark(#FBF7F1,#0d1411);--sf:light-dark(#ffffff,#16201b);--sf2:light-dark(#E8F0EB,#1d2a23);--ink:light-dark(#241C1A,#F3EDE3);--mut:light-dark(#6B5F5A,#a3b2a9);--line:light-dark(#EADFCF,#26342c);--acc:light-dark(#1B4D3A,#3f8f69);--acc2:#143A2C;--lime:#EBCB8B;--star:#e0a91b;--brand:light-dark(#1B4D3A,#FFF8EC);--red:#D92B3A}
+.mark{width:36px;height:36px;border-radius:9px;overflow:hidden;flex:none}.mark svg{display:block;width:100%;height:100%}
+.word{font-family:"DM Serif Display",Georgia,serif;font-weight:400;font-size:30px;line-height:1;color:var(--brand);letter-spacing:-.5px}
+.ii{position:relative;display:inline-block}.ii svg{position:absolute;left:50%;top:2px;width:9px;height:9px;transform:translateX(-50%)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.12;text-wrap:balance}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.stage{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:56px;padding:32px 20px}
+.side{max-width:330px}.side h1{font-size:44px;letter-spacing:-.02em;margin-bottom:12px}.side p{color:var(--mut);margin:0 0 10px}
+.side .pill{display:inline-block;background:var(--acc);color:#fff;font-weight:700;border-radius:999px;padding:4px 12px;font-size:13px;margin-bottom:16px}
+.phone{position:relative;width:390px;height:844px;border-radius:54px;background:var(--app);overflow:hidden;box-shadow:0 0 0 11px #0c1511,0 0 0 13px #2b3a33,0 40px 80px #0c151155}
+.sbar{position:absolute;top:0;left:0;right:0;height:46px;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0 34px;font-weight:700;font-size:15px;z-index:6;background:var(--app)}
+.sbar::after{content:"";position:absolute;left:50%;top:10px;width:120px;height:34px;margin-left:-60px;background:#0c1511;border-radius:20px}
+.screen{position:absolute;inset:46px 0 0;overflow-y:auto;padding-bottom:104px;scroll-behavior:smooth}
+@media(max-width:860px){.side{display:none}}
+@media(max-width:600px){.stage{padding:0;display:block}.phone{width:100%;height:100vh;height:100dvh;border-radius:0;box-shadow:none}.sbar{display:none}.screen{top:0}}
+</style>
+<div class="stage">
+<div class="side">
+  <span class="pill">Prototipo de app</span>
+  <h1 class="word" style="font-size:72px;margin-bottom:14px">F<span class="ii">ı<svg viewBox="0 0 24 24" aria-hidden="true" style="top:5px;width:20px;height:20px"><path d="M12 0C13 7 17 11 24 12C17 13 13 17 12 24C11 17 7 13 0 12C7 11 11 7 12 0Z" fill="#D92B3A"/></svg></span>xa</h1>
+  <p>Vecinos que ofrecen servicios para la casa en todas las comunas de Chile: pasto, autos, piscinas, perros, aseo y más.</p>
+  <p>Así se ve en el celular. Prueba buscar, abrir una ficha, publicar un pedido o crear tu perfil.</p>
+</div>
+<div class="phone" id="phone">
+<div class="sbar" aria-hidden="true"><span>9:41</span><svg width="64" height="14" viewBox="0 0 64 14"><g fill="currentColor"><rect x="0" y="8" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="8" rx="1"/><rect x="10" y="2" width="3" height="11" rx="1"/><rect x="15" y="0" width="3" height="13" rx="1"/><rect x="38" y="1" width="23" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="40" y="3" width="17" height="8" rx="1.5"/></g></svg></div>
+<div class="screen" id="screen">
+
+<style>
+.hd{padding:14px 18px 6px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:19px;letter-spacing:-.01em}
+.loc{display:flex;align-items:center;gap:6px;min-height:40px;border:0;background:var(--sf);border-radius:999px;padding:0 14px;font-weight:700;font-size:13px;box-shadow:0 1px 0 var(--line);max-width:58%}
+.loc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srch{margin:8px 18px 0;display:flex;align-items:center;gap:10px;background:var(--sf);border-radius:18px;padding:0 14px;min-height:52px;box-shadow:0 1px 0 var(--line)}
+.srch input{border:0;background:none;outline:0;flex:1;font-size:16px;min-height:50px}
+.sec{padding:20px 18px 0}.sec h2{font-size:19px;letter-spacing:-.01em;display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px}
+.sec h2 small{font-size:13px;color:var(--mut);font-weight:500}
+.promo{margin:16px 18px 0;border-radius:26px;padding:20px;background:linear-gradient(135deg,#24603F,#143A2C);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:8px;align-items:center;overflow:hidden;position:relative}
+.promo h3{font-size:21px;letter-spacing:-.01em}.promo p{margin:6px 0 14px;color:#CFE0D6;font-size:13px}
+.promo button{border:0;border-radius:999px;background:var(--lime);color:#0c1511;font-weight:800;min-height:42px;padding:0 16px}
+.cgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 6px}
+.cat{border:0;background:none;display:grid;justify-items:center;gap:6px;padding:0;font-size:11px;font-weight:700;line-height:1.2;text-align:center;color:var(--ink)}
+.cat .ic{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--sf);box-shadow:0 1px 0 var(--line);transition:transform .15s}
+.cat .ic svg{width:30px;height:30px}
+.cat[aria-pressed=true] .ic{background:var(--acc);transform:translateY(-2px)}.cat[aria-pressed=true] .ic svg *{stroke:#fff}
+.note{margin:14px 18px 0;background:var(--sf2);color:var(--mut);border-radius:14px;padding:10px 14px;font-size:13px}
+</style>
+<section id="vHome">
+  <header class="hd">
+    <div class="brand" aria-label="Fixa"><span class="mark"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#1B4D3A"/><path d="M22 87V42L50 16L78 42V87Z" fill="none" stroke="#EBCB8B" stroke-width="2.8" stroke-linejoin="round"/><path d="M62 27.1V19H68V32.7" fill="none" stroke="#EBCB8B" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/><text x="51" y="82" text-anchor="middle" font-size="50" fill="#FFF8EC" font-family="'DM Serif Display',Georgia,serif">F</text><path transform="translate(21 18) scale(0.5)" d="M12 0C13 7 17 11 24 12C17 13 13 17 12 24C11 17 7 13 0 12C7 11 11 7 12 0Z" fill="#D92B3A" stroke="#EBCB8B" stroke-width="1.4" stroke-linejoin="round"/></svg></span><span class="word" aria-hidden="true">F<span class="ii">ı<svg viewBox="0 0 24 24"><path d="M12 0C13 7 17 11 24 12C17 13 13 17 12 24C11 17 7 13 0 12C7 11 11 7 12 0Z" fill="#D92B3A"/></svg></span>xa</span></div>
+    <button class="loc" data-act="loc" aria-label="Cambiar ubicación"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12z" fill="#D92B3A"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg><span class="locTxt">Todo Chile</span></button>
+  </header>
+  <label class="srch"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Buscar servicio, nombre o comuna" aria-label="Buscar"></label>
+  <div class="promo">
+    <div><h3>¿Necesitas ayuda en casa?</h3><p>Publica un pedido gratis y los vecinos de tu comuna te escriben.</p><button data-act="req">Publicar pedido</button></div>
+    <svg viewBox="0 0 108 108" aria-hidden="true"><circle cx="70" cy="34" r="22" fill="#EBCB8B" opacity=".9"/><path d="M14 62 L48 34 L82 62 V98 H14z" fill="#fff"/><path d="M8 64 L48 30 L88 64" fill="none" stroke="#0c1511" stroke-width="6" stroke-linejoin="round"/><rect x="40" y="70" width="16" height="28" rx="3" fill="#D92B3A"/><rect x="62" y="70" width="12" height="12" rx="2" fill="#E8F0EB"/><path d="M84 98 c-2-16 4-28 18-34 c0 16-6 28-18 34z" fill="#EBCB8B"/><path d="M0 98 c4-14 12-20 24-22 c-2 12-10 20-24 22z" fill="#9cc5ad"/></svg>
+  </div>
+  <div class="note" id="status">Cargando…</div>
+  <button class="note alertj" id="alertJ" data-act="gome" hidden></button>
+  <div class="sec"><h2>Servicios</h2><div class="cgrid" id="cats"></div></div>
+  <div class="sec"><h2><span id="hTitle">Cerca de ti</span><small id="hCount"></small></h2><div class="list" id="list"></div></div>
+</section>
+
+<style>
+.list{display:grid;gap:12px}
+.pc{display:grid;grid-template-columns:86px minmax(0,1fr);gap:14px;background:var(--sf);border-radius:22px;padding:12px;border:0;text-align:start;width:100%;box-shadow:0 1px 0 var(--line);color:var(--ink)}
+.th{width:86px;height:86px;border-radius:16px;object-fit:cover;display:grid;place-items:center;background:var(--sf2)}
+.th svg{width:40px;height:40px}
+.pc .nm{font-size:16px;font-weight:800;letter-spacing:-.01em}
+.meta{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut);flex-wrap:wrap}
+.st{color:var(--star);font-weight:800}.st i{font-style:normal;color:var(--mut);font-weight:500}
+.price{font-weight:800;color:var(--acc);font-size:14px;white-space:nowrap}
+.badge{display:inline-block;font-size:10.5px;font-weight:800;background:var(--lime);color:#0c1511;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:2px}
+.empty{text-align:center;padding:30px 16px;color:var(--mut);background:var(--sf);border-radius:22px}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+.btn{min-height:48px;border:0;border-radius:16px;background:var(--acc);color:#fff;font-weight:800;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-size:15px}
+.btn.alt{background:var(--sf2);color:var(--ink)}.btn.wa{background:#1fa855}.btn.full{width:100%}
+.rq{background:var(--sf);border-radius:22px;padding:16px;display:grid;gap:8px;box-shadow:0 1px 0 var(--line)}
+.rq .top{display:flex;gap:12px;align-items:center}.rq .top .th{width:48px;height:48px;border-radius:14px}.rq .top svg{width:28px;height:28px}
+.when{display:inline-flex;font-weight:700;font-size:13px;background:var(--sf2);border-radius:999px;padding:3px 10px}
+.lnk{background:none;border:0;color:var(--mut);text-decoration:underline;min-height:40px;font-size:13px}
+.badge.dst{background:#0c1511;color:var(--lime)}.badge.pro{background:var(--acc);color:#fff}
+.pc.dst{box-shadow:0 0 0 2px var(--lime),0 6px 18px #1B4D3A30}
+.plan{background:var(--sf);border-radius:22px;padding:16px;display:grid;gap:8px;box-shadow:0 1px 0 var(--line);border:2px solid transparent}
+.plan.hot{border-color:var(--acc)}
+.plan .pr{font-size:26px;font-weight:800;letter-spacing:-.02em}.plan .pr small{font-size:13px;color:var(--mut);font-weight:500}
+.plan ul{margin:0;padding-left:18px;font-size:14px;color:var(--mut)}
+.plan .now{font-size:12px;font-weight:800;color:var(--acc)}
+.badge.ver{background:#dde8fb;color:#1d5fd1}
+.sbox{background:var(--sf);border-radius:22px;padding:16px;display:grid;gap:10px;box-shadow:0 1px 0 var(--line)}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kpi div{background:var(--sf2);border-radius:14px;padding:8px 10px}.kpi small{display:block;color:var(--mut);font-size:11.5px}.kpi b{font-size:16px;white-space:nowrap}
+.stt{display:inline-flex;font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px;background:var(--sf2)}
+.stt.ok{background:#d6f5e4;color:#0a7444}.stt.wait{background:#fff4c2;color:#7a5a00}.stt.bad{background:#fbe0da;color:#b3361f}
+.rowb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cmsg{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;background:var(--sf2);border-radius:16px;padding:10px}
+.cmsg .bub{animation:none;max-width:88%;font-size:14px;padding:8px 12px}
+.adm img{width:46%;max-width:160px;border-radius:12px}
+.chk{display:flex!important;align-items:flex-start;gap:8px;font-weight:500!important;font-size:13px!important}
+.legal{font-size:14px}.legal h3{font-size:15px;margin:14px 0 4px}.legal ul{padding-left:18px;margin:0}.legal li{color:var(--mut);margin-bottom:6px}.legal b{color:var(--ink)}
+.radio{display:grid;gap:8px}.radio label{display:flex!important;gap:10px;align-items:flex-start;background:var(--sf);border-radius:14px;padding:10px 12px;font-weight:500}
+.radio input{width:20px;height:20px;accent-color:var(--acc);flex:none;margin-top:2px}
+</style>
+<section id="vReq" hidden>
+  <header class="hd"><h1 style="font-size:24px;letter-spacing:-.02em">Pedidos</h1><button class="loc" data-act="loc"><span class="locTxt">Todo Chile</span></button></header>
+  <p style="margin:0 18px;color:var(--mut);font-size:14px">Personas de tu zona que buscan ayuda. Si haces ese trabajo, escríbeles.</p>
+  <div class="sec" style="padding-top:12px"><button class="btn full" data-act="req">+ Publicar un pedido</button></div>
+  <div class="sec"><h2><span id="rTitle">Pedidos recientes</span><small id="rCount"></small></h2><div class="list" id="rList"></div></div>
+</section>
+
+<section id="vMe" hidden>
+  <header class="hd"><h1 style="font-size:24px;letter-spacing:-.02em">Mi cuenta</h1></header>
+  <div class="sec" style="padding-top:8px" id="meAuth"></div>
+  <div class="sec" id="meBox"></div>
+  <div class="sec"><h2>Verificación</h2><div id="meVer"></div></div>
+  <div class="sec" id="secBol" hidden><h2>Mi bolsa <small>recarga y paga servicios</small></h2><div id="meBol"></div></div>
+  <div class="sec"><h2>Mis servicios <small>solicitudes y chats</small></h2><div class="list" id="meTrab"></div></div>
+  <div class="sec"><h2>Tu plan <small>para prestadores</small></h2><div class="list" id="mePlan"></div></div>
+  <div class="sec"><h2>Mis pedidos</h2><div class="list" id="meReq"></div></div>
+  <div class="sec"><h2>Seguridad</h2><div id="meSeg"></div></div>
+  <div class="sec" id="secAdm" hidden><h2>Administrador <small>solo tú lo ves</small></h2><div class="list" id="meAdm"></div></div>
+  <div class="sec"><h2>Cómo funciona</h2>
+    <div class="list">
+      <div class="rq"><b>1. Busca o pide</b><span style="color:var(--mut);font-size:14px">Filtra por comuna y servicio, o publica lo que necesitas.</span></div>
+      <div class="rq"><b>2. Solicita y chatea</b><span style="color:var(--mut);font-size:14px">Prefiere vecinos con ✓ VERIFICADO. Tu teléfono y dirección se comparten solo cuando el vecino acepta.</span></div>
+      <div class="rq"><b>3. Confirma y califica</b><span style="color:var(--mut);font-size:14px">Al confirmar que el trabajo se hizo, se libera el pago de tu bolsa y puedes dejar tu reseña.</span></div>
+    </div>
+    <p style="color:var(--mut);font-size:12.5px;margin:16px 0 0">Puedes pagar directo al vecino o con tu bolsa. Nunca entregues claves ni datos bancarios por chat, y reporta cualquier problema.</p>
+  </div>
+</section>
+</div>
+
+<style>
+.nav{position:absolute;left:12px;right:12px;bottom:14px;height:70px;background:var(--sf);border-radius:26px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;box-shadow:0 10px 30px #0c151526,0 0 0 1px var(--line);z-index:5}
+.nav button{border:0;background:none;display:grid;justify-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--mut);min-height:56px}
+.nav button svg{width:24px;height:24px}
+.nav button[aria-current=page]{color:var(--acc)}
+.nav button[data-tab=vMe]{position:relative}
+.nav button[data-n]::after{content:attr(data-n);position:absolute;top:4px;right:50%;margin-right:-22px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;line-height:18px;text-align:center}
+.alertj{display:block;width:calc(100% - 36px);border:0;text-align:left;background:#0c1511;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+.nav .plus{justify-self:center;width:56px;height:56px;border-radius:20px;background:var(--acc);color:#fff;box-shadow:0 8px 18px #1B4D3A66;margin-top:-26px;display:grid;place-items:center}
+@media(max-width:600px){.nav{bottom:calc(10px + env(safe-area-inset-bottom))}}
+</style>
+<nav class="nav" aria-label="Navegación">
+  <button data-tab="vHome" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+  <button data-tab="vReq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Pedidos</button>
+  <button data-act="add" aria-label="Publicar"><span class="plus"><svg viewBox="0 0 24 24" width="26" height="26" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
+  <button data-tab="vMe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" stroke-linecap="round"/></svg>Mi cuenta</button>
+</nav>
+
+<style>
+.ov{position:absolute;inset:0;background:#0c151566;z-index:8;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .2s}
+.ov.on{opacity:1;pointer-events:auto}
+.sh{width:100%;max-height:90%;overflow-y:auto;background:var(--app);border-radius:28px 28px 0 0;padding:10px 18px 28px;transform:translateY(30px);transition:transform .22s ease-out}
+.ov.on .sh{transform:none}
+.grab{width:42px;height:5px;border-radius:9px;background:var(--line);margin:2px auto 12px}
+.sh h2{font-size:22px;letter-spacing:-.02em;margin-bottom:4px}
+.sh form{display:grid;gap:12px;margin-top:12px}
+.sh label{display:grid;gap:4px;font-weight:700;font-size:13px}
+.sh select,.sh input:not([type=checkbox]):not([type=radio]),.sh textarea{min-height:48px;width:100%;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--sf);font-size:16px;font-weight:500}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.two.loc2{grid-template-columns:minmax(0,1fr)}
+.svc{display:grid;gap:6px}.svc .row{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px;align-items:center;background:var(--sf);border-radius:14px;padding:4px 6px 4px 10px}
+.svc .row label{display:flex;align-items:center;gap:8px;font-size:13px}
+.sh input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
+.cov{max-height:150px;overflow-y:auto;background:var(--sf);border-radius:14px;padding:8px 10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px}
+.cov label{display:flex;align-items:center;gap:6px;font-weight:500;font-size:13px;min-height:32px}
+.err{color:#d9472b;font-weight:700;font-size:13px;margin:0;min-height:1em}
+.gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:0 18px}
+.gal img{flex:none;width:86%;aspect-ratio:4/3;object-fit:cover;border-radius:20px;scroll-snap-align:center}
+.gal img:only-child{width:100%}
+.ban{height:120px;border-radius:20px;display:grid;place-items:center}.ban svg{width:64px;height:64px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tag{background:var(--sf);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700}.tag b{color:var(--acc)}
+.rv{background:var(--sf);border-radius:16px;padding:10px 12px;font-size:14px}
+.stars{display:flex;gap:2px}.stars button{border:0;background:none;font-size:32px;min-width:44px;min-height:44px;color:var(--line);padding:0}.stars button.on{color:var(--star)}
+.opt{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;background:var(--sf);border:0;border-radius:20px;padding:14px;text-align:start;width:100%;color:var(--ink)}
+.opt .th{width:52px;height:52px;border-radius:16px}
+.ph{display:flex;gap:8px;flex-wrap:wrap}.ph img{width:76px;height:76px;object-fit:cover;border-radius:12px;cursor:pointer}
+</style>
+<div class="ov" id="ov"><div class="sh" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+
+  <div data-sh="add">
+    <h2>¿Qué quieres hacer?</h2>
+    <div class="list" style="margin-top:12px">
+      <button class="opt" data-act="req"><span class="th" style="background:#fff4c2"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#a07800" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><span><b>Necesito un servicio</b><br><small style="color:var(--mut)">Publica un pedido y te escriben</small></span></button>
+      <button class="opt" data-act="offer"><span class="th" style="background:#d6f5e4"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#0a7444" stroke-width="2" stroke-linecap="round"><path d="M14 7l3-3 3 3-3 3M17 4v6M4 20l7-7M9 11l4 4"/></svg></span><span><b>Ofrezco servicios</b><br><small style="color:var(--mut)">Crea tu perfil con fotos y precios</small></span></button>
+    </div>
+  </div>
+
+  <div data-sh="loc">
+    <h2>Tu ubicación</h2><p style="margin:0;color:var(--mut);font-size:14px">Elige dónde buscar servicios.</p>
+    <form id="fLoc"><label>Región<select id="lReg"></select></label><label>Comuna<select id="lCom"></select></label>
+    <button class="btn full">Listo</button></form>
+  </div>
+
+  <div data-sh="det" id="det"></div>
+
+  <div data-sh="plan" id="plan"></div>
+  <div data-sh="sol" id="shSol"></div>
+  <div data-sh="trab" id="shTrab"></div>
+  <div data-sh="rep" id="shRep"></div>
+  <div data-sh="ver" id="shVer"></div>
+  <div data-sh="bol" id="shBol"></div>
+  <div data-sh="legal" id="shLegal"></div>
+  <div data-sh="delacc" id="shDel"></div>
+  <div data-sh="ofp" id="shOfp"></div>
+  <div data-sh="login" id="shLogin"></div>
+
+  <div data-sh="offer">
+    <h2 id="oTitle">Ofrece tus servicios</h2><p style="margin:0;color:var(--mut);font-size:14px">Tu perfil aparece a los vecinos que buscan en tu zona.</p>
+    <form id="fOffer">
+      <label>Tu nombre<input id="oNom" required maxlength="60" placeholder="Ej: Camila R."></label>
+      <label>WhatsApp (privado: solo lo ve quien tenga un servicio aceptado contigo)<input id="oTel" required inputmode="tel" maxlength="20" placeholder="9 1234 5678"></label>
+      <div class="two loc2"><label>Región<select id="oReg" required></select></label><label>Comuna<select id="oCom" required></select></label></div>
+      <div><b style="font-size:13px">Servicios y precio desde</b><div class="svc" id="oSvc" style="margin-top:6px"></div></div>
+      <div><b style="font-size:13px">Otras comunas que cubres</b><div class="cov" id="oCov" style="margin-top:6px"></div></div>
+      <div><b style="font-size:13px">Fotos de tus trabajos (hasta 3)</b><div class="ph" id="oPh" style="margin:6px 0"></div><input type="file" id="oFile" accept="image/jpeg,image/png,image/webp" multiple style="font-size:14px"></div>
+      <label>Sobre ti<textarea id="oDes" rows="3" maxlength="400" placeholder="Experiencia, herramientas, etc."></textarea></label>
+      <label>Disponibilidad<input id="oDis" maxlength="80" placeholder="Ej: lunes a sábado, 9 a 18 h"></label>
+      <label class="chk"><input type="checkbox" id="oLeg"><span>Acepto los <button type="button" class="lnk" data-act="legal" style="min-height:0;padding:0;font-size:13px">términos y la política de privacidad</button></span></label>
+      <p class="err" id="oErr"></p>
+      <button class="btn full" id="oOk">Publicar perfil</button>
+      <button type="button" class="lnk" id="oDel" hidden>Borrar mi perfil</button>
+    </form>
+  </div>
+
+  <div data-sh="req">
+    <h2>Publica un pedido</h2><p style="margin:0;color:var(--mut);font-size:14px">Los vecinos te ofrecen ayuda dentro de la app. Tu teléfono y dirección no se publican.</p>
+    <form id="fReq">
+      <label>Tu nombre<input id="qNom" required maxlength="60"></label>
+      <label>Servicio<select id="qCat" required></select></label>
+      <div class="two loc2"><label>Región<select id="qReg" required></select></label><label>Comuna<select id="qCom" required></select></label></div>
+      <label>¿Para cuándo?<input id="qWhen" maxlength="60" placeholder="Ej: sábado en la mañana"></label>
+      <label>Detalle<textarea id="qDet" rows="3" maxlength="300" placeholder="Ej: patio de 100 m², pasto alto (no pongas tu dirección)"></textarea></label>
+      <label>Presupuesto (opcional)<input id="qPre" type="number" min="0" step="1000" inputmode="numeric" placeholder="$"></label>
+      <label class="chk"><input type="checkbox" id="qLeg"><span>Acepto los <button type="button" class="lnk" data-act="legal" style="min-height:0;padding:0;font-size:13px">términos y la política de privacidad</button></span></label>
+      <p class="err" id="qErr"></p>
+      <button class="btn full" id="qOk">Publicar pedido</button>
+    </form>
+  </div>
+</div></div>
+<style>
+.fab{position:absolute;right:16px;bottom:98px;z-index:4;display:grid;justify-items:center;gap:2px;border:0;border-radius:20px;background:#1B4D3A;color:#fff;font-weight:800;font-size:10px;padding:6px;width:58px;box-shadow:0 10px 24px #0c151540}
+.fab .av{width:34px;height:34px}
+.av{border-radius:12px;background:var(--lime);display:grid;place-items:center;flex:none}
+.chat{position:absolute;inset:0;z-index:9;background:var(--app);display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s ease-out;visibility:hidden}
+.chat.on{transform:none;visibility:visible}
+.ch{display:flex;align-items:center;gap:10px;padding:56px 14px 12px;background:var(--sf);box-shadow:0 1px 0 var(--line)}
+@media(max-width:600px){.ch{padding-top:14px}}
+.ch .av{width:42px;height:42px}.ch b{display:block;font-size:16px}.ch small{color:var(--mut)}
+.ch .x{margin-left:auto;border:0;background:var(--sf2);border-radius:14px;width:44px;height:44px;font-size:22px}
+.test{background:var(--lime);color:#0c1511;font-size:11px;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:4px}
+.msgs{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:8px}
+.bub{max-width:82%;padding:10px 14px;border-radius:18px;font-size:15px;white-space:pre-line;animation:pop .2s ease-out}
+.bub.bot{background:var(--sf);border-bottom-left-radius:6px;align-self:flex-start;box-shadow:0 1px 0 var(--line)}
+.bub.me{background:var(--acc);color:#fff;border-bottom-right-radius:6px;align-self:flex-end}
+.bub.card{background:var(--sf2);border:1.5px dashed var(--acc);align-self:flex-start;max-width:90%}
+.bub.typing{color:var(--mut);letter-spacing:3px}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 14px 10px}
+.chips button{flex:none;border:1.5px solid var(--acc);background:var(--sf);color:var(--acc);font-weight:700;border-radius:999px;min-height:42px;padding:0 14px;font-size:14px}
+.cin{display:flex;gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));background:var(--sf);box-shadow:0 -1px 0 var(--line)}
+.cin input{flex:1;min-height:48px;border:1.5px solid var(--line);border-radius:999px;padding:0 16px;background:var(--app);font-size:16px}
+.cin button{width:48px;height:48px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center}
+.res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+</style>
+<button class="fab" data-act="bot" aria-label="Abrir asistente para tomar hora"><span class="av"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="5" fill="#0c1511"/><circle cx="9.5" cy="13" r="1.6" fill="#d4f75c"/><circle cx="14.5" cy="13" r="1.6" fill="#d4f75c"/><path d="M12 7V4" stroke="#0c1511" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.5" r="1.5" fill="#0c1511"/></svg></span>Hora</button>
+<div class="chat" id="chat" role="dialog" aria-modal="true" aria-label="Asistente Fixy">
+  <div class="ch"><span class="av"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="5" fill="#0c1511"/><circle cx="9.5" cy="13" r="1.6" fill="#d4f75c"/><circle cx="14.5" cy="13" r="1.6" fill="#d4f75c"/><path d="M12 7V4" stroke="#0c1511" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.5" r="1.5" fill="#0c1511"/></svg></span><div><b>Fixy</b><small>Asistente para tomar horas</small></div><button class="x" id="cX" aria-label="Cerrar chat">×</button></div>
+  <div class="msgs" id="msgs" aria-live="polite"></div>
+  <div class="chips" id="chips"></div>
+  <form class="cin" id="cForm"><input id="cIn" placeholder="Escribe aquí…" autocomplete="off" aria-label="Mensaje"><button aria-label="Enviar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+</div>
+</div>
+</div>
+
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+{
+/* ===== Firebase: proyecto Fixa ===== */
+const firebaseConfig={apiKey:"AIzaSyDschlveGtzg4u0hx7nQQWRpqWdmmMxGxQ",authDomain:"fixa-42cbb.firebaseapp.com",projectId:"fixa-42cbb",storageBucket:"fixa-42cbb.firebasestorage.app",messagingSenderId:"24868083084",appId:"1:24868083084:web:655c38beb19d22d31832a9",measurementId:"G-MRYPHS6P1F"};
+firebase.initializeApp(firebaseConfig);
+const fa=firebase.auth(),fs=firebase.firestore();
+fs.settings({ignoreUndefinedProperties:true});
+const wrapSnap=d=>({id:d.id,exists:d.exists,data:()=>d.exists?d.data():undefined,metadata:d.metadata});
+const mkQuery=q=>({where:(a,o,b)=>mkQuery(q.where(a,o,b)),limit:n=>mkQuery(q.limit(n)),orderBy:(a,b)=>mkQuery(q.orderBy(a,b)),
+  onSnapshot:(ok,err)=>q.onSnapshot(s=>ok({docs:s.docs.map(wrapSnap),metadata:s.metadata}),err),get:async()=>{const s=await q.get();return{docs:s.docs.map(wrapSnap)}}});
+const mkDoc=r=>({id:r.id,set:(d,o)=>r.set(d,o||{}),update:d=>r.update(d),delete:()=>r.delete(),get:async()=>wrapSnap(await r.get()),onSnapshot:(ok,err)=>r.onSnapshot(d=>ok(wrapSnap(d)),err)});
+const fdb={doc:p=>mkDoc(fs.doc(p)),collection:p=>{const c=fs.collection(p);return{...mkQuery(c),doc:id=>mkDoc(c.doc(id))}}};
+const RAW={
+"Arica y Parinacota":"Arica,Camarones,Putre,General Lagos",
+"Tarapacá":"Iquique,Alto Hospicio,Pozo Almonte,Camiña,Colchane,Huara,Pica",
+"Antofagasta":"Antofagasta,Mejillones,Sierra Gorda,Taltal,Calama,Ollagüe,San Pedro de Atacama,Tocopilla,María Elena",
+"Atacama":"Copiapó,Caldera,Tierra Amarilla,Chañaral,Diego de Almagro,Vallenar,Alto del Carmen,Freirina,Huasco",
+"Coquimbo":"La Serena,Coquimbo,Andacollo,La Higuera,Paihuano,Vicuña,Illapel,Canela,Los Vilos,Salamanca,Ovalle,Combarbalá,Monte Patria,Punitaqui,Río Hurtado",
+"Valparaíso":"Valparaíso,Viña del Mar,Concón,Quilpué,Villa Alemana,Casablanca,Juan Fernández,Puchuncaví,Quintero,Isla de Pascua,Los Andes,Calle Larga,Rinconada,San Esteban,La Ligua,Cabildo,Papudo,Petorca,Zapallar,Quillota,La Calera,Hijuelas,La Cruz,Nogales,San Antonio,Algarrobo,Cartagena,El Quisco,El Tabo,Santo Domingo,San Felipe,Catemu,Llaillay,Panquehue,Putaendo,Santa María,Limache,Olmué",
+"Metropolitana de Santiago":"Santiago,Cerrillos,Cerro Navia,Conchalí,El Bosque,Estación Central,Huechuraba,Independencia,La Cisterna,La Florida,La Granja,La Pintana,La Reina,Las Condes,Lo Barnechea,Lo Espejo,Lo Prado,Macul,Maipú,Ñuñoa,Pedro Aguirre Cerda,Peñalolén,Providencia,Pudahuel,Quilicura,Quinta Normal,Recoleta,Renca,San Joaquín,San Miguel,San Ramón,Vitacura,Puente Alto,Pirque,San José de Maipo,Colina,Lampa,Tiltil,San Bernardo,Buin,Calera de Tango,Paine,Melipilla,Alhué,Curacaví,María Pinto,San Pedro,Talagante,El Monte,Isla de Maipo,Padre Hurtado,Peñaflor",
+"O'Higgins":"Rancagua,Codegua,Coinco,Coltauco,Doñihue,Graneros,Las Cabras,Machalí,Malloa,Mostazal,Olivar,Peumo,Pichidegua,Quinta de Tilcoco,Rengo,Requínoa,San Vicente,Pichilemu,La Estrella,Litueche,Marchihue,Navidad,Paredones,San Fernando,Chépica,Chimbarongo,Lolol,Nancagua,Palmilla,Peralillo,Placilla,Pumanque,Santa Cruz",
+"Maule":"Talca,Constitución,Curepto,Empedrado,Maule,Pelarco,Pencahue,Río Claro,San Clemente,San Rafael,Cauquenes,Chanco,Pelluhue,Curicó,Hualañé,Licantén,Molina,Rauco,Romeral,Sagrada Familia,Teno,Vichuquén,Linares,Colbún,Longaví,Parral,Retiro,San Javier,Villa Alegre,Yerbas Buenas",
+"Ñuble":"Chillán,Chillán Viejo,Bulnes,El Carmen,Pemuco,Pinto,Quillón,San Ignacio,Yungay,Quirihue,Cobquecura,Coelemu,Ninhue,Portezuelo,Ránquil,Treguaco,San Carlos,Coihueco,Ñiquén,San Fabián,San Nicolás",
+"Biobío":"Concepción,Talcahuano,San Pedro de la Paz,Chiguayante,Hualpén,Coronel,Lota,Penco,Tomé,Florida,Hualqui,Santa Juana,Lebu,Arauco,Cañete,Contulmo,Curanilahue,Los Álamos,Tirúa,Los Ángeles,Antuco,Cabrero,Laja,Mulchén,Nacimiento,Negrete,Quilaco,Quilleco,San Rosendo,Santa Bárbara,Tucapel,Yumbel,Alto Biobío",
+"La Araucanía":"Temuco,Padre Las Casas,Carahue,Cunco,Curarrehue,Freire,Galvarino,Gorbea,Lautaro,Loncoche,Melipeuco,Nueva Imperial,Perquenco,Pitrufquén,Pucón,Saavedra,Teodoro Schmidt,Toltén,Vilcún,Villarrica,Cholchol,Angol,Collipulli,Curacautín,Ercilla,Lonquimay,Los Sauces,Lumaco,Purén,Renaico,Traiguén,Victoria",
+"Los Ríos":"Valdivia,Corral,Lanco,Los Lagos,Máfil,Mariquina,Paillaco,Panguipulli,La Unión,Futrono,Lago Ranco,Río Bueno",
+"Los Lagos":"Puerto Montt,Puerto Varas,Calbuco,Cochamó,Fresia,Frutillar,Los Muermos,Llanquihue,Maullín,Osorno,Puerto Octay,Purranque,Puyehue,Río Negro,San Juan de la Costa,San Pablo,Castro,Ancud,Chonchi,Curaco de Vélez,Dalcahue,Puqueldón,Queilén,Quellón,Quemchi,Quinchao,Chaitén,Futaleufú,Hualaihué,Palena",
+"Aysén":"Coyhaique,Lago Verde,Aysén,Cisnes,Guaitecas,Cochrane,O'Higgins,Tortel,Chile Chico,Río Ibáñez",
+"Magallanes":"Punta Arenas,Laguna Blanca,Río Verde,San Gregorio,Cabo de Hornos,Antártica,Porvenir,Primavera,Timaukel,Natales,Torres del Paine"};
+const REG={};for(const k in RAW)REG[k]=RAW[k].split(',').sort((a,b)=>a.localeCompare(b,'es'));
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const S='fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const CATS=[
+{k:'pasto',n:'Pasto y jardín',s:'Pasto',c:'#12a35f',b:'#d6f5e4',i:`<path d="M5 20l2-9 2 9M10 20l2-13 2 13M15 20l2-8 2 8M3 20h18" ${S}/>`},
+{k:'autos',n:'Lavado de autos',s:'Autos',c:'#2f6bd8',b:'#dde8fb',i:`<path d="M4 16h16v-4l-3-5H7l-3 5zM4 16v2M20 16v2" ${S}/><circle cx="8" cy="16" r="1.6" ${S}/><circle cx="16" cy="16" r="1.6" ${S}/>`},
+{k:'piscina',n:'Limpieza de piscinas',s:'Piscinas',c:'#0e93b8',b:'#d7f1f8',i:`<path d="M3 11c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" ${S}/>`},
+{k:'perros',n:'Paseo y cuidado de perros',s:'Perros',c:'#b0682b',b:'#f8e6d6',i:`<circle cx="12" cy="16" r="3.5" ${S}/><circle cx="6.5" cy="11" r="1.7" ${S}/><circle cx="17.5" cy="11" r="1.7" ${S}/><circle cx="9.5" cy="6.5" r="1.7" ${S}/><circle cx="14.5" cy="6.5" r="1.7" ${S}/>`},
+{k:'hogar',n:'Aseo de casas',s:'Aseo',c:'#7a4fd0',b:'#ebe2fb',i:`<path d="M12 3v9M7 12h10l-1 9H8zM10 16v3M14 16v3" ${S}/>`},
+{k:'terrazas',n:'Terrazas y vidrios',s:'Terrazas',c:'#d9472b',b:'#fbe0da',i:`<path d="M12 4c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" ${S}/>`},
+{k:'gasfiter',n:'Gasfitería',s:'Gásfiter',c:'#4b5a63',b:'#e3e8eb',i:`<path d="M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 0-2-2z" ${S}/>`},
+{k:'electricidad',n:'Electricidad',s:'Electricidad',c:'#c48a00',b:'#fbf0cc',i:`<path d="M13 3L5 14h6l-1 7 8-11h-6z" ${S}/>`},
+{k:'pintura',n:'Pintura',s:'Pintura',c:'#c2407a',b:'#f9dde9',i:`<rect x="4" y="4" width="14" height="6" rx="2" ${S}/><path d="M18 7h2v5h-8v3M11 15h2v6h-2z" ${S}/>`},
+{k:'fletes',n:'Fletes y mudanzas',s:'Fletes',c:'#1e7a72',b:'#d5efec',i:`<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z" ${S}/><circle cx="7" cy="18" r="1.6" ${S}/><circle cx="17" cy="18" r="1.6" ${S}/>`}];
+const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
+const ico=c=>`<svg viewBox="0 0 24 24" aria-hidden="true" style="stroke:${c.c}">${c.i}</svg>`;
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const $=id=>document.getElementById(id);
+const opts=(arr,first)=>(first!=null?`<option value="">${first}</option>`:'')+arr.map(v=>`<option>${esc(v)}</option>`).join('');
+const catOpts=first=>`<option value="">${first}</option>`+CATS.map(c=>`<option value="${c.k}">${esc(c.n)}</option>`).join('');
+const clp=n=>'$'+Number(n).toLocaleString('es-CL');
+const okImg=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${d.toTimeString().slice(0,8)}`};
+const fdate=s=>String(s||'').slice(0,10).split('-').reverse().join('/');
+const wa=(t,msg)=>{let d=String(t||'').replace(/\D/g,'');if(d.length===9)d='56'+d;if(d.length===8)d='569'+d;return d.length>=10?'https://wa.me/'+d+'?text='+encodeURIComponent(msg):''};
+let ofs=[],pes=[],revs={},myRev={},db=null,user=null,me=null,owner=false,fotos=[],detId=null,rVal=0;
+const f={reg:'',com:'',cat:'',q:''};
+try{Object.assign(f,JSON.parse(localStorage.getItem('mv2')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('mv2',JSON.stringify({reg:f.reg,com:f.com,cat:f.cat}))}catch(e){}};
+const avg=id=>{const l=revs[id]||[];return l.length?{a:l.reduce((s,r)=>s+r.e,0)/l.length,n:l.length}:null};
+const minP=o=>{const p=(o.servicios||[]).map(s=>+s.precio).filter(x=>x>0);return p.length?Math.min(...p):0};
+/* planes: cambia precios aquí; pon COBRO=true cuando actives el pago */
+const PLANES={pro:{n:'Vecino Pro',p:3990,per:'mes',dias:30,b:['Insignia PRO en tu perfil','Apareces antes que los perfiles gratis','Primero en el asistente para tomar hora']},dst:{n:'Destacado',p:2490,per:'semana',dias:7,b:['Primer lugar en tu comuna','Marco de color y etiqueta DESTACADO','Se suma a tu plan actual']}};
+const COBRO=false;
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const isOn=(o,k)=>!!(o&&typeof o[k]==='string'&&o[k]>=day(0));
+const bdg=o=>(isOn(o,'dst')?'<span class="badge dst">DESTACADO</span>':'')+(isOn(o,'pro')?'<span class="badge pro">PRO</span>':'');
+const planBox=o=>{const pr=isOn(o,'pro'),ds=isOn(o,'dst');return `<div class="rq"><b>${pr?'Vecino Pro':'Plan Gratis'}${ds?' + Destacado':''}</b><span style="color:var(--mut);font-size:14px">${pr?'Pro hasta el '+esc(fdate(o.pro))+'. ':''}${ds?'Destacado hasta el '+esc(fdate(o.dst))+'.':''}${!pr&&!ds?'Tu perfil aparece en las búsquedas de tu zona. Destácalo para salir primero.':''}</span><button class="btn full" data-act="plan">${pr&&ds?'Ver planes':'Destacar mi perfil'}</button></div>`};
+function drawPlan(msg){
+  const o=ofs.find(x=>x._id===me);if(!o){closeSh();return}
+  $('plan').innerHTML=`<h2>Destaca tu perfil</h2><p style="margin:0 0 12px;color:var(--mut);font-size:14px">${COBRO?'Elige un plan para conseguir más clientes.':'Durante el lanzamiento puedes probar los planes gratis.'}</p>
+  <div class="list"><div class="plan">${!isOn(o,'pro')?'<span class="now">TU PLAN ACTUAL</span>':''}<b>Gratis</b><div class="pr">$0</div><ul><li>Perfil con fotos, precios y comunas</li><li>Contacto por WhatsApp y reseñas</li></ul></div>
+  ${Object.entries(PLANES).map(([k,p])=>{const on=isOn(o,k);return `<div class="plan${k==='dst'?' hot':''}">${on?`<span class="now">ACTIVO HASTA EL ${esc(fdate(o[k]))}</span>`:''}<b>${esc(p.n)}</b><div class="pr">${esc(clp(p.p))} <small>/ ${p.per}</small></div><ul>${p.b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="btn full${on?' alt':''}" data-act="act" data-k="${k}"${on&&!COBRO?' disabled':''}>${on?(COBRO?'Extender '+p.dias+' días':'Activo'):COBRO?'Pagar '+esc(clp(p.p)):'Probar gratis '+p.dias+' días'}</button></div>`}).join('')}</div>
+  <p class="err">${esc(msg||'')}</p><p style="color:var(--mut);font-size:12.5px;margin:4px 0 0">Precios de lanzamiento; pueden cambiar antes de empezar a cobrar.</p>`;
+}
+const errMsg=x=>x&&x.code==='permission-denied'?'No tienes permiso para hacer esto. Cierra sesión y vuelve a entrar.':x&&x.code==='resource-exhausted'?'La app llegó a su límite de datos.':'No se pudo guardar. Intenta de nuevo.';
+
+/* navegación y hojas */
+const go=v=>{for(const s of ['vHome','vReq','vMe'])$(s).hidden=s!==v;document.querySelectorAll('.nav [data-tab]').forEach(b=>b.toggleAttribute('aria-current',b.dataset.tab===v));$('screen').scrollTop=0;render()};
+document.querySelectorAll('.nav [data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav [data-tab]').forEach(x=>x.removeAttribute('aria-current'));b.setAttribute('aria-current','page');go(b.dataset.tab)});
+const openSh=k=>{shCur=k;document.querySelectorAll('[data-sh]').forEach(d=>d.hidden=d.dataset.sh!==k);$('ov').classList.add('on');$('ov').querySelector('.sh').scrollTop=0};
+const closeSh=()=>$('ov').classList.remove('on');
+$('ov').onclick=e=>{if(e.target===$('ov'))closeSh()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSh()});
+
+/* filtros */
+$('q').value=f.q;$('q').oninput=e=>{f.q=e.target.value;render()};
+$('lReg').innerHTML=opts(Object.keys(REG),'Todo Chile');
+const fillL=()=>{const r=$('lReg').value;$('lCom').innerHTML=opts(r?REG[r]:[],r?'Todas las comunas':'Elige región primero');$('lCom').disabled=!r};
+$('lReg').onchange=fillL;
+$('fLoc').onsubmit=e=>{e.preventDefault();f.reg=$('lReg').value;f.com=$('lCom').value;save();closeSh();render()};
+$('cats').onclick=e=>{const b=e.target.closest('.cat');if(!b)return;f.cat=f.cat===b.dataset.k?'':b.dataset.k;save();render()};
+
+function render(){
+  const where=f.com||f.reg||'Todo Chile';
+  document.querySelectorAll('.locTxt').forEach(s=>s.textContent=where);
+  $('cats').innerHTML=CATS.map(c=>`<button class="cat" data-k="${c.k}" aria-pressed="${f.cat===c.k}"><span class="ic" style="${f.cat===c.k?'':'background:'+c.b}">${ico(c)}</span>${esc(c.s)}</button>`).join('');
+  const q=norm(f.q.trim());
+  const r=ofs.filter(o=>!blk.includes(o._id)&&(!f.reg||o.region===f.reg)&&(!f.com||o.comuna===f.com||(o.cobertura||[]).includes(f.com))&&(!f.cat||(o.servicios||[]).some(s=>s.cat===f.cat))&&(!q||norm([o.nombre,o.descripcion,o.comuna,o.region,...(o.cobertura||[]),...(o.servicios||[]).map(s=>CAT[s.cat]?.n)].join(' ')).includes(q)))
+   .sort((a,b)=>(!!a.ejemplo-!!b.ejemplo)||(isOn(b,'dst')-isOn(a,'dst'))||(isOn(b,'pro')-isOn(a,'pro'))||(isVer(b._id)-isVer(a._id))||((f.com&&b.comuna===f.com)-(f.com&&a.comuna===f.com))||((avg(b._id)?.a||0)-(avg(a._id)?.a||0))||String(b.actualizado||'').localeCompare(String(a.actualizado||'')));
+  $('hTitle').textContent=f.cat?CAT[f.cat].n:'Cerca de ti';$('hCount').textContent=r.length+(r.length===1?' vecino':' vecinos');
+  $('list').innerHTML=r.length?r.map(pcard).join(''):`<div class="empty"><b>Aún no hay nadie aquí</b>Nadie ofrece esto en ${esc(where)} todavía. Prueba otra comuna o sé el primero.<br><br><button class="btn" data-act="offer">Ofrecer mis servicios</button></div>`;
+  const rq=pes.filter(p=>!blk.includes(p._uid)&&(!f.reg||p.region===f.reg)&&(!f.com||p.comuna===f.com)&&(!f.cat||p.cat===f.cat)&&(!q||norm([p.nombre,p.detalle,p.comuna,p.region,CAT[p.cat]?.n].join(' ')).includes(q))).sort((a,b)=>String(b.creado).localeCompare(String(a.creado)));
+  $('rTitle').textContent='En '+where;$('rCount').textContent=rq.length+(rq.length===1?' pedido':' pedidos');
+  $('rList').innerHTML=rq.length?rq.map(rcard).join(''):`<div class="empty"><b>Sin pedidos por ahora</b>No hay pedidos en ${esc(where)}. ¿Necesitas algo? Publica el tuyo.</div>`;
+  const mine=ofs.find(o=>o._id===me),av=mine&&avg(me);
+  $('meBox').innerHTML=!me?'':mine?`${pcard(mine)}<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div class="rq"><small style="color:var(--mut)">Calificación</small><b style="font-size:22px">${av?av.a.toFixed(1)+' ★':'—'}</b></div><div class="rq"><small style="color:var(--mut)">Reseñas</small><b style="font-size:22px">${av?av.n:0}</b></div></div><button class="btn alt full" style="margin-top:10px" data-act="offer">Editar mi perfil</button>`:`<div class="empty"><b>¿Haces trabajos en casas?</b>Crea tu perfil gratis con fotos, precios y comunas.<br><br><button class="btn" data-act="offer">Crear mi perfil</button></div>`;
+  $('mePlan').innerHTML=mine?planBox(mine):'<div class="empty" style="padding:18px">Crea tu perfil para ver los planes Pro y Destacado.</div>';
+  if($('ov').classList.contains('on')&&!$('plan').hidden)drawPlan();
+  renderRes();
+  const myR=pes.filter(p=>p._uid===me);
+  $('meReq').innerHTML=myR.length?myR.map(rcard).join(''):'<div class="empty" style="padding:18px">No tienes pedidos publicados.</div>';
+  if($('ov').classList.contains('on')&&!$('det').hidden&&detId)drawDet();
+  renderSafe();if(shOn('trab'))drawTrab();
+}
+function pcard(o){
+  const c=CAT[(o.servicios||[])[0]?.cat]||CATS[0],ph=(o.fotos||[]).filter(okImg)[0],av=avg(o._id),mp=minP(o);
+  return `<button class="pc${isOn(o,'dst')?' dst':''}" data-act="det" data-id="${esc(o._id)}">${ph?`<img class="th" src="${ph}" alt="">`:`<span class="th" style="background:${c.b}">${ico(c)}</span>`}
+  <span style="display:grid;gap:3px;align-content:center"><span class="nm">${esc(o.nombre)}${o.ejemplo?'<span class="badge">EJEMPLO</span>':''}${vb(o)}${bdg(o)}</span>
+  <span class="meta">${av?`<span class="st">★ ${av.a.toFixed(1)} <i>(${av.n})</i></span>·`:'<span>Nuevo</span>·'}<span>${esc(o.comuna)}</span></span>
+  <span class="meta">${esc((o.servicios||[]).map(s=>CAT[s.cat]?.s).filter(Boolean).join(' · '))}</span>
+  ${mp?`<span class="price">desde ${esc(clp(mp))}</span>`:''}</span></button>`;
+}
+function rcard(p){
+  const c=CAT[p.cat]||CATS[0],mine=p._uid===me,k=p._uid+'~'+p.id;
+  const offs=mine?Object.entries(rsp).filter(([u,r])=>u!==me&&r&&r.ofp&&r.ofp[k]&&!blk.includes(u)&&ofs.some(o=>o._id===u)).map(([u,r])=>({u,t:String(r.ofp[k].t||'')})):[];
+  return `<article class="rq"><div class="top"><span class="th" style="background:${c.b}">${ico(c)}</span><div><b>${esc(p.nombre)} busca ${esc(c.n.toLowerCase())}</b><div class="meta">${esc(p.comuna)} · ${esc(fdate(p.creado))}</div></div></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${p.cuando?`<span class="when">${esc(p.cuando)}</span>`:''}${+p.presupuesto>0?`<span class="when" style="color:var(--acc)">${esc(clp(+p.presupuesto))}</span>`:''}</div>
+  ${p.detalle?`<div style="font-size:14px">${esc(p.detalle)}</div>`:''}
+  ${offs.length?`<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px"><b style="font-size:13px">${offs.length===1?'1 vecino ofrece':offs.length+' vecinos ofrecen'} ayuda</b>${offs.map(x=>`<div class="rv"><b>${esc(nomOf(x.u))}</b> ${vb(ofs.find(o=>o._id===x.u))}<div>${esc(x.t)}</div><div class="rowb" style="margin-top:6px"><button class="btn alt" data-act="det" data-id="${esc(x.u)}">Ver perfil</button><button class="btn" data-act="eleg" data-u="${esc(x.u)}" data-id="${esc(p.id)}">Elegir</button></div></div>`).join('')}</div>`:''}
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${me&&!mine?(rsp[me]&&rsp[me].ofp&&rsp[me].ofp[k]?'<span class="when">Ya ofreciste ayuda</span>':`<button class="btn" data-act="ofp" data-uid="${esc(p._uid)}" data-id="${esc(p.id)}">Ofrecer ayuda</button>`)+`<button class="lnk" data-act="rep" data-t="pedido" data-id="${esc(p._uid)}" data-nom="${esc(p.nombre)}">Reportar</button>`:''}
+  ${p._uid===me?`<button class="lnk" data-act="delp" data-uid="${esc(p._uid)}" data-id="${esc(p.id)}">Ya lo resolví, borrar</button>`:owner?`<button class="lnk" data-act="delp" data-uid="${esc(p._uid)}" data-id="${esc(p.id)}">Quitar</button>`:''}</div></article>`;
+}
+function drawDet(){
+  const o=ofs.find(x=>x._id===detId);if(!o){closeSh();return}
+  const c=CAT[(o.servicios||[])[0]?.cat]||CATS[0],ph=(o.fotos||[]).filter(okImg).slice(0,3),av=avg(o._id),w=wa(o.telefono,'Hola, te vi en Fixa y quiero consultar por tus servicios.'),cov=(o.cobertura||[]).filter(x=>x!==o.comuna);
+  const l=(revs[o._id]||[]).slice().sort((a,b)=>String(b.f).localeCompare(String(a.f))),can=o._id!==me&&!o.ejemplo&&done.has(me+'>'+o._id);
+  $('det').innerHTML=`${ph.length?`<div class="gal">${ph.map(s=>`<img src="${s}" alt="Trabajo de ${esc(o.nombre)}">`).join('')}</div>`:`<div class="ban" style="background:${c.b}">${ico(c)}</div>`}
+  <div style="margin:14px 0 4px"><h2>${esc(o.nombre)}${o.ejemplo?'<span class="badge">EJEMPLO</span>':''}${vb(o)}${bdg(o)}</h2><div class="meta" style="font-size:14px">${av?`<span class="st">★ ${av.a.toFixed(1)} <i>(${av.n} reseña${av.n>1?'s':''})</i></span>·`:''}<span>${esc(o.comuna)}, ${esc(o.region)}</span></div></div>
+  ${!o.ejemplo&&o._id!==me?`<button class="btn full" style="margin-top:10px" data-act="sol" data-id="${esc(o._id)}">Solicitar servicio</button>`:''}
+  <button class="btn full" style="margin-top:8px;background:#0c1511" data-act="botp">Tomar hora con Fixy</button>
+  <div class="note" style="margin:10px 0">${o.ejemplo?'Perfil de ejemplo: el contacto está desactivado.':(isVer(o._id)?'✓ Identidad verificada por Fixa. ':'Este vecino aún no verifica su identidad. ')+'Su teléfono se comparte solo cuando acepta tu solicitud.'}</div>
+  <h3 style="font-size:15px;margin:14px 0 8px">Servicios</h3><div class="tags">${(o.servicios||[]).filter(s=>CAT[s.cat]).map(s=>`<span class="tag">${esc(CAT[s.cat].n)}${+s.precio>0?` · <b>desde ${esc(clp(+s.precio))}</b>`:''}</span>`).join('')}</div>
+  ${o.descripcion?`<h3 style="font-size:15px;margin:16px 0 4px">Sobre mí</h3><div style="font-size:14px">${esc(o.descripcion)}</div>`:''}
+  ${o.disponibilidad?`<h3 style="font-size:15px;margin:16px 0 4px">Disponibilidad</h3><div style="font-size:14px">${esc(o.disponibilidad)}</div>`:''}
+  ${cov.length?`<h3 style="font-size:15px;margin:16px 0 4px">También atiende en</h3><div style="font-size:14px;color:var(--mut)">${esc(cov.join(', '))}</div>`:''}
+  <h3 style="font-size:15px;margin:18px 0 8px">Reseñas</h3><div class="list" style="gap:8px">${l.length?l.map(r=>`<div class="rv"><span class="st">${'★'.repeat(r.e)}<i style="color:var(--line)">${'★'.repeat(5-r.e)}</i></span> <small style="color:var(--mut)">${r.by===me?'Tu reseña · ':''}${esc(fdate(r.f))}</small>${r.t?`<div>${esc(r.t)}</div>`:''}</div>`).join(''):'<div class="rv" style="color:var(--mut)">Todavía no tiene reseñas.</div>'}</div>
+  ${can?`<form id="fRev" style="margin-top:14px"><b style="font-size:13px">${myRev[o._id]?'Edita tu calificación':'¿Te hizo un trabajo? Califícalo'}</b><div class="stars" role="radiogroup" aria-label="Estrellas">${[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="${n===rVal}" aria-label="${n} estrellas" data-n="${n}" class="${n<=rVal?'on':''}">★</button>`).join('')}</div><textarea id="rTxt" rows="2" maxlength="300" placeholder="¿Cómo fue el trabajo?"></textarea><p class="err" id="rErr"></p><button class="btn full" id="rOk">Guardar reseña</button></form>`:''}
+  ${!can&&o._id!==me&&!o.ejemplo?'<div class="note" style="margin:12px 0 0">Podrás calificar cuando completes un servicio con este vecino en la app.</div>':''}
+  ${owner&&!o.ejemplo?`<div class="rq" style="margin-top:14px"><b style="font-size:13px">Administrador: planes pagados</b><small style="color:var(--mut)">Úsalo cuando el vecino te pague por transferencia.</small><div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(PLANES).map(([k,p])=>`<button class="btn alt" data-act="adm" data-id="${esc(o._id)}" data-k="${k}">${isOn(o,k)?'Quitar '+esc(p.n):'+'+p.dias+' días '+esc(p.n)}</button>`).join('')}</div></div>`:''}
+  ${owner&&o._id!==me?`<button class="lnk" data-act="del" data-id="${esc(o._id)}" style="display:block;margin:10px auto 0">Quitar este perfil (administrador)</button>`:''}
+  ${o._id!==me&&!o.ejemplo&&me?`<div class="rowb" style="justify-content:center;margin-top:10px"><button class="lnk" data-act="rep" data-t="perfil" data-id="${esc(o._id)}" data-nom="${esc(o.nombre)}">Reportar perfil</button><button class="lnk" data-act="blk" data-id="${esc(o._id)}">Bloquear</button></div>`:''}`;
+  const t=$('rTxt');if(t)t.value=rTxtDraft??(myRev[o._id]?.t||'');
+}
+let rTxtDraft=null;
+$('det').addEventListener('input',e=>{if(e.target.id==='rTxt')rTxtDraft=e.target.value});
+$('det').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){rVal=+b.dataset.n;drawDet()}});
+$('det').addEventListener('submit',async e=>{
+  e.preventDefault();if(!rVal){$('rErr').textContent='Elige de 1 a 5 estrellas.';return}
+  if(!db||!me){$('rErr').textContent='Inicia sesión para calificar.';return}
+  if(!done.has(me+'>'+detId)){$('rErr').textContent='Solo puedes calificar después de un servicio completado.';return}
+  $('rOk').disabled=true;
+  try{await db.doc('resenas/'+me).set({r:{...myRev,[detId]:{e:rVal,t:($('rTxt').value||'').trim(),f:today()}}});rTxtDraft=null;$('rOk').textContent='¡Gracias!'}catch(x){$('rErr').textContent=errMsg(x);$('rOk').disabled=false}
+});
+
+/* acciones */
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='loc'){$('lReg').value=f.reg;fillL();$('lCom').value=f.com;openSh('loc')}
+  if(a==='add')openSh('add');
+  if(a==='det'){detId=b.dataset.id;rVal=myRev[detId]?.e||0;rTxtDraft=null;openSh('det');drawDet()}
+  if(a==='offer')openOffer();
+  if(a==='req')openReq();
+  if(a==='plan'){if(!ofs.find(x=>x._id===me)){openOffer();return}openSh('plan');drawPlan()}
+  if(a==='act'){const o=ofs.find(x=>x._id===me),k=b.dataset.k;if(!o||!db||!PLANES[k])return;
+    if(COBRO){drawPlan('El pago en línea todavía no está disponible.');return}
+    const {_id,...doc}=o;doc[k]=addD(isOn(o,k)?o[k]:day(0),PLANES[k].dias);b.disabled=true;b.textContent='Activando…';
+    try{await db.doc('ofertas/'+me).set(doc)}catch(x){drawPlan(errMsg(x))}}
+  if(a==='adm'&&db){const o=ofs.find(x=>x._id===b.dataset.id),k=b.dataset.k;if(!o||!PLANES[k])return;const {_id,...doc}=o;
+    if(isOn(o,k))delete doc[k];else doc[k]=addD(day(0),PLANES[k].dias);b.textContent='Guardando…';
+    try{await db.doc('ofertas/'+_id).set(doc)}catch(x){b.textContent='No se pudo'}}
+  if(a==='del'&&db){b.textContent='Quitando…';try{await db.doc('ofertas/'+b.dataset.id).delete();closeSh()}catch(x){b.textContent='No se pudo'}}
+  if(a==='delp'&&db){const uid=b.dataset.uid,rest=pes.filter(p=>p._uid===uid&&p.id!==b.dataset.id).map(({_uid,...p})=>p);b.textContent='Borrando…';try{await db.doc('pedidos/'+uid).set({items:rest})}catch(x){b.textContent='No se pudo'}}
+});
+
+/* formulario perfil */
+$('oReg').innerHTML=opts(Object.keys(REG),'Elige');$('qReg').innerHTML=opts(Object.keys(REG),'Elige');$('qCat').innerHTML=catOpts('Elige servicio');
+$('oSvc').innerHTML=CATS.map(c=>`<div class="row"><label><input type="checkbox" value="${c.k}">${esc(c.n)}</label><input type="number" min="0" step="1000" inputmode="numeric" placeholder="$ desde" data-p="${c.k}" aria-label="Precio desde, ${esc(c.n)}" style="min-height:40px;padding:6px 10px"></div>`).join('');
+const fillO=(sel,cov)=>{const r=$('oReg').value,l=r?REG[r]:[];$('oCom').innerHTML=opts(l,'Elige');$('oCom').value=sel||'';$('oCov').innerHTML=l.length?l.map(c=>`<label><input type="checkbox" value="${esc(c)}"${(cov||[]).includes(c)?' checked':''}>${esc(c)}</label>`).join(''):'<small style="color:var(--mut)">Elige primero tu región</small>'};
+$('oReg').onchange=()=>fillO();
+const drawPh=()=>{$('oPh').innerHTML=fotos.map((s,i)=>`<img src="${s}" alt="Foto ${i+1}, tocar para quitar" data-i="${i}">`).join('')+(fotos.length?'<small style="align-self:center;color:var(--mut)">Toca una foto para quitarla</small>':'')};
+$('oPh').onclick=e=>{const i=e.target.dataset.i;if(i!=null){fotos.splice(+i,1);drawPh()}};
+const shrink=file=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.6))};im.onerror=no;im.src=u});
+$('oFile').onchange=async e=>{for(const fl of [...e.target.files].slice(0,3-fotos.length)){try{fotos.push(await shrink(fl))}catch(x){$('oErr').textContent='Una foto no se pudo leer.'}}e.target.value='';drawPh()};
+function openOffer(){
+  const o=ofs.find(x=>x._id===me)||{};
+  if(!me){openLogin('Inicia sesión para crear tu perfil.');return}
+  $('oErr').textContent='';
+  $('oNom').value=o.nombre||'';$('oTel').value=(myPriv||{}).telefono||'';$('oReg').value=o.region||f.reg||'';fillO(o.comuna||f.com,o.cobertura);
+  for(const c of CATS){const s=(o.servicios||[]).find(x=>x.cat===c.k);document.querySelector(`#oSvc input[value="${c.k}"]`).checked=!!s||(!o.nombre&&f.cat===c.k);document.querySelector(`[data-p="${c.k}"]`).value=s&&s.precio?s.precio:''}
+  $('oDes').value=o.descripcion||'';$('oDis').value=o.disponibilidad||'';fotos=(o.fotos||[]).filter(okImg).slice(0,3);drawPh();
+  $('oDel').hidden=!o.nombre;$('oTitle').textContent=o.nombre?'Edita tu perfil':'Ofrece tus servicios';$('oOk').textContent=o.nombre?'Guardar cambios':'Publicar perfil';
+  openSh('offer');
+}
+$('fOffer').onsubmit=async e=>{
+  e.preventDefault();const err=$('oErr');
+  const servicios=CATS.filter(c=>document.querySelector(`#oSvc input[value="${c.k}"]`).checked).map(c=>({cat:c.k,precio:Math.max(0,+document.querySelector(`[data-p="${c.k}"]`).value||0)}));
+  if(!servicios.length){err.textContent='Marca al menos un servicio.';return}
+  if(!$('oLeg').checked&&!ofs.find(x=>x._id===me)){err.textContent='Acepta los términos para continuar.';return}
+  if(String($('oTel').value).replace(/\D/g,'').length<8){err.textContent='Revisa el WhatsApp (mínimo 8 dígitos).';return}
+  if(!db||!me){err.textContent='No se puede publicar desde esta vista.';return}
+  const com=$('oCom').value,cob=[...document.querySelectorAll('#oCov input:checked')].map(i=>i.value);
+  const tel=$('oTel').value.trim(),doc={nombre:$('oNom').value.trim(),region:$('oReg').value,comuna:com,cobertura:[...new Set([com,...cob])],servicios,descripcion:$('oDes').value.trim(),disponibilidad:$('oDis').value.trim(),fotos,actualizado:today()};
+  const prev=ofs.find(x=>x._id===me)||{};for(const k in PLANES)if(typeof prev[k]==='string')doc[k]=prev[k];
+  if(JSON.stringify(doc).length>240000){err.textContent='Las fotos pesan demasiado. Quita una.';return}
+  $('oOk').disabled=true;
+  try{await db.doc('privado/'+me).set({telefono:tel},{merge:true});await db.doc('ofertas/'+me).set(doc);closeSh();document.querySelector('.nav [data-tab=vMe]').click()}catch(x){err.textContent=errMsg(x)}
+  $('oOk').disabled=false;
+};
+$('oDel').onclick=async()=>{if(!db||!me)return;$('oDel').textContent='Borrando…';try{await db.doc('ofertas/'+me).delete();closeSh()}catch(x){$('oErr').textContent='No se pudo borrar.'}$('oDel').textContent='Borrar mi perfil'};
+
+/* formulario pedido */
+const fillQ=sel=>{const r=$('qReg').value;$('qCom').innerHTML=opts(r?REG[r]:[],'Elige');$('qCom').value=sel||''};
+$('qReg').onchange=()=>fillQ();
+function openReq(){
+  const mine=ofs.find(x=>x._id===me)||{},last=pes.find(p=>p._uid===me)||{};
+  if(!me){openLogin('Inicia sesión para publicar un pedido.');return}
+  $('qErr').textContent='';
+  $('qNom').value=last.nombre||mine.nombre||'';$('qCat').value=f.cat;
+  $('qReg').value=f.reg||last.region||'';fillQ(f.com||last.comuna);$('qWhen').value='';$('qDet').value='';$('qPre').value='';
+  openSh('req');
+}
+$('fReq').onsubmit=async e=>{
+  e.preventDefault();const err=$('qErr');
+  if(!$('qLeg').checked){err.textContent='Acepta los términos para continuar.';return}
+  if(!db||!me){err.textContent='No se puede publicar desde esta vista.';return}
+  const mineP=pes.filter(p=>p._uid===me).map(({_uid,...p})=>p);
+  if(mineP.length>=5){err.textContent='Máximo 5 pedidos activos. Borra uno resuelto.';return}
+  const p={id:'p'+Date.now().toString(36),nombre:$('qNom').value.trim(),cat:$('qCat').value,region:$('qReg').value,comuna:$('qCom').value,cuando:$('qWhen').value.trim(),detalle:$('qDet').value.trim(),presupuesto:Math.max(0,+$('qPre').value||0),creado:today()};
+  $('qOk').disabled=true;
+  try{await db.doc('pedidos/'+me).set({items:[p,...mineP]});closeSh();f.reg=p.region;f.com=p.comuna;f.cat=p.cat;save();document.querySelector('.nav [data-tab=vReq]').click()}catch(x){err.textContent=errMsg(x)}
+  $('qOk').disabled=false;
+};
+
+/* Fixy: asistente para tomar hora (crea solicitudes reales en trabajos) */
+const ALLC=Object.entries(REG).flatMap(([r,l])=>l.map(c=>({c,r})));
+const B={d:{},cb:null,opts:[],free:false};
+let res=[];try{res=JSON.parse(localStorage.getItem('mv-res')||'[]')}catch(e){}
+const saveRes=()=>{try{localStorage.setItem('mv-res',JSON.stringify(res))}catch(e){}};
+const msgs=$('msgs');
+const bub=(t,cls)=>{const d=document.createElement('div');d.className='bub '+cls;d.textContent=t;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d};
+function ask(t,opts,ph,cb){
+  $('chips').innerHTML='';B.cb=null;const ty=bub('• • •','bot typing');
+  setTimeout(()=>{ty.remove();bub(t,'bot');B.cb=cb;B.opts=opts||[];B.free=!!ph;
+    $('chips').innerHTML=B.opts.map((o,i)=>`<button type="button" data-i="${i}">${esc(o.l)}</button>`).join('');
+    $('cIn').placeholder=ph||'Toca una opción o escribe…';msgs.scrollTop=msgs.scrollHeight;if(ph)$('cIn').focus()},450);
+}
+const pick=(v,l)=>{if(!B.cb)return;const cb=B.cb;B.cb=null;$('chips').innerHTML='';bub(l,'me');cb(v,l)};
+$('chips').onclick=e=>{const b=e.target.closest('[data-i]');if(b){const o=B.opts[+b.dataset.i];pick(o.v,o.l)}};
+$('cForm').onsubmit=e=>{
+  e.preventDefault();const t=$('cIn').value.trim();if(!t||!B.cb)return;$('cIn').value='';
+  const m=B.opts.find(o=>norm(o.l)===norm(t))||B.opts.find(o=>norm(o.l).includes(norm(t)));
+  if(m)return pick(m.v,m.l);
+  if(B.free)return pick(t,t);
+  bub(t,'me');bub('Para esta parte toca una de las opciones de abajo.','bot');
+};
+const openBot=(pre,next)=>{if(!me){openLogin('Inicia sesión para pedir una hora con Fixy.');return}
+  msgs.innerHTML='';B.d={...pre};if(!B.d.nom){const u=fa.currentUser;B.d.nom=(ofs.find(o=>o._id===me)||{}).nombre||(u&&u.displayName)||''}
+  $('chat').classList.add('on');$('chips').innerHTML='';
+  bub('¡Hola! Soy Fixy y te ayudo a pedir una hora con un vecino de tu comuna.','bot');
+  if(next)return next();B.d.cat?(B.d.prov?askDay():askCom()):askCat()};
+$('cX').onclick=()=>$('chat').classList.remove('on');
+const askCat=()=>ask('¿Qué servicio necesitas?',CATS.map(c=>({l:c.n,v:c.k})),null,v=>{B.d.cat=v;askCom()});
+function askCom(){
+  if(f.com)ask(`¿El servicio es en ${f.com}?`,[{l:'Sí',v:1},{l:'Otra comuna',v:0}],null,v=>{if(v){B.d.com=f.com;B.d.reg=f.reg;askProv()}else askComTxt()});
+  else askComTxt();
+}
+function askComTxt(msg){
+  ask(msg||'¿En qué comuna? Escríbela.',[],'Ej: Maipú',t=>{
+    const q=norm(t),ex=ALLC.filter(x=>norm(x.c)===q),m=ex.length?ex:ALLC.filter(x=>norm(x.c).includes(q));
+    if(!m.length)return askComTxt('No encontré esa comuna. Revisa cómo se escribe e intenta de nuevo.');
+    const set=x=>{B.d.com=x.c;B.d.reg=x.r;askProv()};
+    if(m.length===1)return set(m[0]);
+    ask('Encontré varias, ¿cuál es?',m.slice(0,8).map(x=>({l:x.c+' ('+x.r+')',v:x})),null,set);
+  });
+}
+function askProv(){
+  const l=ofs.filter(o=>o._id!==me&&!o.ejemplo&&!blk.includes(o._id)&&(o.servicios||[]).some(s=>s.cat===B.d.cat)&&(o.comuna===B.d.com||(o.cobertura||[]).includes(B.d.com))).sort((a,b)=>(isOn(b,'dst')+isOn(b,'pro'))-(isOn(a,'dst')+isOn(a,'pro')));
+  const pr=o=>{const s=(o.servicios||[]).find(x=>x.cat===B.d.cat);return s&&+s.precio>0?+s.precio:0};
+  if(!l.length)return ask(`Todavía no hay vecinos que hagan ${CAT[B.d.cat].n.toLowerCase()} en ${B.d.com}. ¿Qué hacemos?`,
+    [{l:'Buscar en otra comuna',v:'com'},{l:'Publicar un pedido',v:'ped'},{l:'Cerrar',v:'no'}],null,
+    v=>{if(v==='com')return askComTxt();$('cX').click();if(v==='ped')openReq()});
+  ask(`Encontré ${l.length} vecino${l.length>1?'s':''} en ${B.d.com}. ¿Con quién quieres la hora?`,
+    [...l.slice(0,4).map(o=>{const a=avg(o._id),p=pr(o);return{l:o.nombre+(a?' · ★'+a.a.toFixed(1):'')+(p?' · desde '+clp(p):''),v:o}}),{l:'Cualquiera disponible',v:l[0]}],null,
+    o=>{B.d.prov={id:o._id,nombre:o.nombre,precio:pr(o)};askDay()});
+}
+function askDay(){
+  const fmt=new Intl.DateTimeFormat('es-CL',{weekday:'short',day:'numeric',month:'short'}),days=[];
+  for(let i=1;i<=6;i++){const d=new Date();d.setDate(d.getDate()+i);days.push({l:fmt.format(d).replace('.',''),v:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`})}
+  ask('¿Qué día te acomoda?',days,null,(v,l)=>{B.d.dia=v;B.d.diaL=l;askHour()});
+}
+function askHour(){
+  const all=['09:00','10:30','12:00','14:00','15:30','17:00'];
+  ask(`¿A qué hora te acomoda el ${B.d.diaL}? ${B.d.prov.nombre} te confirma si puede.`,all.map(x=>({l:x,v:x})),null,v=>{B.d.hora=v;B.d.nom?confirmBot():askName()});
+}
+const askName=()=>ask('¿A nombre de quién dejo la hora?',[],'Tu nombre',t=>{B.d.nom=t.slice(0,40);confirmBot()});
+function confirmBot(){
+  const d=B.d;
+  setTimeout(()=>bub(`Resumen de tu hora\nServicio: ${CAT[d.cat].n}\nCon: ${d.prov.nombre}\nDónde: ${d.com}\nCuándo: ${d.diaL} a las ${d.hora}\nA nombre de: ${d.nom}${d.prov.precio?'\nPrecio desde: '+clp(d.prov.precio):''}`,'bot card'),300);
+  setTimeout(()=>ask(`¿Le envío la solicitud a ${d.prov.nombre}?`,[{l:'Confirmar',v:'ok'},{l:'Cambiar día u hora',v:'dia'},{l:'Cancelar',v:'no'}],null,v=>{
+    if(v==='dia')return askDay();
+    if(v==='no'){bub('Listo, no envié nada. Cuando quieras volvemos a intentar.','bot');return ask('¿Algo más?',[{l:'Tomar otra hora',v:1},{l:'Cerrar',v:0}],null,v=>v?openBot({}):$('cX').click())}
+    sendBot(d);
+  }),700);
+}
+async function sendBot(d){
+  if(!db||!me){$('cX').click();openLogin('Inicia sesión para pedir una hora.');return}
+  if(!d.prov||!d.prov.id){bub('No encontré a ese vecino. Intenta de nuevo.','bot');return openBot({nom:d.nom})}
+  const mine=myJobs();if(mine.length>=50){bub('Tienes demasiados servicios guardados. Borra algunos terminados en Mi cuenta.','bot');return}
+  const j={id:nid(),prov:d.prov.id,cat:d.cat,cuando:`${d.diaL} a las ${d.hora}`,sector:d.com,detalle:'Hora pedida con Fixy',pago:'directo',monto:0,estado:'activo',creado:today(),nomCli:d.nom,msgs:[],ped:''};
+  const w=bub('Enviando…','bot typing');
+  try{await saveMyJobs([j,...mine]);w.remove()}catch(x){w.remove();bub(errMsg(x),'bot');return ask('¿Intento de nuevo?',[{l:'Sí',v:1},{l:'Cerrar',v:0}],null,v=>v?sendBot(d):$('cX').click())}
+  bub(`¡Listo! Le envié tu solicitud a ${d.prov.nombre} para el ${d.diaL} a las ${d.hora}.\nCuando la acepte, coordinan por el chat. La ves en Mi cuenta → Mis servicios.`,'bot');
+  ask('¿Algo más?',[{l:'Ver mi solicitud',v:2},{l:'Pedir otra hora',v:1},{l:'Cerrar',v:0}],null,v=>{if(v===1)return openBot({nom:d.nom});$('cX').click();if(v===2)openTrab(me+'~'+j.id)});
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  if(b.dataset.act==='gome'){document.querySelector('.nav [data-tab=vMe]').click();setTimeout(()=>{const t=$('meTrab');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})},80)}
+  if(b.dataset.act==='bot')openBot({});
+  if(b.dataset.act==='botp'){const o=ofs.find(x=>x._id===detId);if(!o)return;const s=(o.servicios||[])[0];closeSh();
+    const go=cat=>{const sv=(o.servicios||[]).find(x=>x.cat===cat);openBot({cat,com:o.comuna,reg:o.region,prov:{id:o._id,nombre:o.nombre,precio:sv&&+sv.precio>0?+sv.precio:0}})};
+    if((o.servicios||[]).length>1){openBot({},()=>ask('¿Para qué servicio?',o.servicios.filter(x=>CAT[x.cat]).map(x=>({l:CAT[x.cat].n,v:x.cat})),null,cat=>{B.d.cat=cat;const sv=o.servicios.find(x=>x.cat===cat);B.d.com=o.comuna;B.d.reg=o.region;B.d.prov={id:o._id,nombre:o.nombre,precio:sv&&+sv.precio>0?+sv.precio:0};askDay()}))}
+    else if(s)go(s.cat)}
+  if(b.dataset.act==='delr'){res=res.filter(r=>r.code!==b.dataset.code);saveRes();render()}
+});
+function renderRes(){if(!$('meRes'))return;$('meRes').innerHTML=res.length?res.map(r=>`<div class="rq res"><div><b>${esc(CAT[r.cat]?.n||'Servicio')} · ${esc(r.diaL)} ${esc(r.hora)}</b><div class="meta">${esc(r.prov)} · ${esc(r.com)} · ${esc(r.code)}</div></div><button class="lnk" data-act="delr" data-code="${esc(r.code)}">Cancelar</button></div>`).join(''):'<div class="empty" style="padding:18px">No tienes horas. Toca "Tomar hora" para probar el asistente.</div>'}
+
+/* ===== seguridad: verificación, servicios con chat, reportes, bloqueos y bolsa ===== */
+/* BOLSA=false oculta el pago con saldo. Cambia TRANSFER y CONTACTO por tus datos reales. */
+const BOLSA=false;
+const TRANSFER='Aquí van tus datos de transferencia: banco, tipo y número de cuenta, RUT y correo (edítalos en el código: const TRANSFER).';
+const CONTACTO='contacto@fixa.cl';
+let chats={},myPriv=null,tbRaw=[],rsp={},adm={},revRaw=[],done=new Set(),blk=[],myVer=null,vers=[],myBol=null,bols=[],reps=[],shPrev='',shCur='',trKey=null,solCtx=null,repCtx=null,ofpCtx=null,bolMode='rec',vf={},vFiles={};
+const dat=d=>{try{return d&&typeof d.data==='function'?d.data()||null:null}catch(e){return null}};
+const isVer=id=>!!(adm.verificados||{})[id];
+const vb=o=>o&&isVer(o._id)?'<span class="badge ver">✓ VERIFICADO</span>':'';
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const nomOf=id=>ofs.find(o=>o._id===id)?.nombre||'Vecino';
+const shOn=k=>$('ov').classList.contains('on')&&!document.querySelector(`[data-sh="${k}"]`).hidden;
+const legalChk=id=>`<label class="chk"><input type="checkbox" id="${id}"><span>Acepto los <button type="button" class="lnk" data-act="legal" style="min-height:0;padding:0;font-size:13px">términos y la política de privacidad</button></span></label>`;
+const sum=a=>(a||[]).reduce((s,x)=>s+(+x.m||0),0);
+const myJobs=()=>tbRaw.filter(j=>j._cli===me).map(({_cli,...j})=>j);
+const saveMyJobs=l=>db.doc('trabajos/'+me).set({items:l});
+const setCli=(id,patch)=>saveMyJobs(myJobs().map(j=>j.id===id?{...j,...patch}:j));
+const setProv=(key,patch)=>{const cur=rsp[me]||{},t={...(cur.t||{})};t[key]={...(t[key]||{}),...patch};return db.doc('resp/'+me).set({...cur,t})};
+const setAdm=patch=>db.doc('admin/estado').set({...adm,...patch});
+const setBlk=l=>db.doc('prefs/'+me).set({blk:l});
+const shrinkTo=(file,max,q)=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q))};im.onerror=no;im.src=u});
+function jobs(){return tbRaw.map(j=>{const k=j._cli+'~'+j.id,r=((rsp[j.prov]||{}).t||{})[k]||{};return{...j,key:k,pe:r.e||''}})}
+const stOf=(j,p)=>j.estado==='cancelado'?['Cancelado','bad']:j.estado==='confirmado'?['Completado','ok']:j.pe==='rechazado'?['Rechazado','bad']:j.pe==='terminado'?[p?'Espera confirmación del cliente':'Confirma que se hizo','wait']:j.pe==='aceptado'?['Aceptado','ok']:[p?'Nueva solicitud':'Esperando respuesta','wait'];
+/* bolsa: solo cuentan las recargas que aprueba el administrador; un pago vale si el cliente tenía saldo */
+function ledger(){
+  const L={},g=u=>L[u]=L[u]||{rec:0,used:0,hold:0,gan:0,ret:0};
+  for(const u in adm.recargas||{})g(u).rec=sum(adm.recargas[u]);
+  for(const u in adm.retiros||{})g(u).ret=sum(adm.retiros[u]);
+  const ok=new Set();
+  for(const j of jobs().filter(j=>j.pago==='bolsa'&&+j.monto>0&&j.estado!=='cancelado'&&j.pe!=='rechazado').sort((a,b)=>String(a.creado).localeCompare(String(b.creado)))){
+    const c=g(j._cli),m=+j.monto;if(c.used+m>c.rec)continue;c.used+=m;ok.add(j.key);if(j.estado==='confirmado')g(j.prov).gan+=m;else c.hold+=m}
+  return{get:g,ok};
+}
+function money(){
+  const Lg=ledger(),x=Lg.get(me),aC=(adm.recargas||{})[me]||[],aR=(adm.retiros||{})[me]||[];
+  const penC=((myBol||{}).rec||[]).filter(r=>!aC.some(a=>a.id===r.id)),penR=((myBol||{}).ret||[]).filter(r=>!aR.some(a=>a.id===r.id));
+  return{saldo:x.rec-x.used,hold:x.hold,gan:x.gan-x.ret-sum(penR),penC,penR,ok:Lg.ok};
+}
+function recalc(){
+  done=new Set(jobs().filter(j=>j.estado==='confirmado').map(j=>j._cli+'>'+j.prov));
+  revs={};myRev={};
+  for(const d of revRaw)for(const k in d.r){const v=d.r[k];if(!v||!(v.e>=1&&v.e<=5)||k===d.id)continue;if(d.id===me)myRev[k]=v;if(done.has(d.id+'>'+k))(revs[k]=revs[k]||[]).push({e:Math.round(v.e),t:String(v.t||''),f:v.f,by:d.id})}
+}
+function jobCard(j){const p=j.prov===me,c=CAT[j.cat]||CATS[0],[l,k]=stOf(j,p);
+  return `<button class="opt" data-act="trab" data-key="${esc(j.key)}"><span class="th" style="background:${c.b}">${ico(c)}</span><span style="display:grid;gap:4px"><b>${esc(c.n)} · ${p?'para '+esc(j.nomCli||'Vecino'):'con '+esc(nomOf(j.prov))}</b><span class="meta">${esc(j.cuando||'')}${j.pago==='bolsa'?' · Bolsa '+esc(clp(+j.monto)):''}</span><span><span class="stt ${k}">${esc(l)}</span></span></span></button>`}
+function renderSafe(){
+  const ok=!!(db&&me),U=fa.currentUser;
+  $('meAuth').innerHTML=U?`<div class="sbox"><div class="res"><span><b>${esc(U.displayName||U.email||'Tu cuenta')}</b><br><small style="color:var(--mut)">${esc(U.email||'')}</small></span><button class="btn alt" data-act="logout">Salir</button></div>${owner?'<span class="stt ok">Administrador</span>':`<small style="color:var(--mut);word-break:break-all">Tu ID: ${esc(U.uid)}</small>`}</div>`
+   :`<div class="sbox"><b>Entra a tu cuenta</b><span style="color:var(--mut);font-size:14px">Para crear tu perfil, publicar pedidos, solicitar servicios y verificarte.</span><button class="btn full" data-act="login">Entrar o crear cuenta</button></div>`;
+  $('meVer').innerHTML=!ok?'':isVer(me)?`<div class="sbox"><b>✓ Identidad verificada</b><span style="color:var(--mut);font-size:14px">Tu perfil muestra la insignia VERIFICADO.</span></div>`
+   :myVer&&myVer.rech?`<div class="sbox"><b>Verificación rechazada</b><span style="color:var(--mut);font-size:14px">Motivo: ${esc(myVer.rech)}. Puedes enviarla de nuevo.</span><button class="btn full" data-act="ver">Enviar de nuevo</button></div>`
+   :myVer?`<div class="sbox"><b>Verificación en revisión</b><span style="color:var(--mut);font-size:14px">Revisaremos tu carnet y tu selfie. Las fotos se borran apenas termine la revisión.</span></div>`
+   :`<div class="sbox"><b>Verifica tu identidad</b><span style="color:var(--mut);font-size:14px">Sube una foto de tu carnet y una selfie. Los perfiles con la insignia VERIFICADO generan más confianza.</span><button class="btn full" data-act="ver">Verificar ahora</button></div>`;
+  $('secBol').hidden=!ok||!BOLSA;
+  if(ok&&BOLSA){const M=money();$('meBol').innerHTML=`<div class="sbox"><div class="kpi"><div><small>Disponible</small><b>${esc(clp(M.saldo))}</b></div><div><small>Retenido</small><b>${esc(clp(M.hold))}</b></div><div><small>Ganado</small><b>${esc(clp(Math.max(0,M.gan)))}</b></div></div>
+   <span style="color:var(--mut);font-size:13px">Al pagar con tu bolsa, el dinero queda retenido y se libera al vecino solo cuando confirmas que el trabajo se hizo.</span>
+   <div class="rowb"><button class="btn" style="flex:1" data-act="rec">Recargar</button>${M.gan>0?'<button class="btn alt" style="flex:1" data-act="ret">Retirar lo ganado</button>':''}</div>
+   ${M.penC.map(r=>`<div class="res"><span class="meta">Recarga de ${esc(clp(+r.m))} por confirmar</span><button class="lnk" data-act="crec" data-id="${esc(r.id)}">Anular</button></div>`).join('')}
+   ${M.penR.map(r=>`<div class="res"><span class="meta">Retiro de ${esc(clp(+r.m))} en proceso</span><button class="lnk" data-act="cret" data-id="${esc(r.id)}">Anular</button></div>`).join('')}</div>`}
+  const J=ok?jobs().filter(j=>j._cli===me||j.prov===me).sort((a,b)=>String(b.creado).localeCompare(String(a.creado))):[];
+  const nNew=J.filter(j=>j.prov===me&&stOf(j,true)[0]==='Nueva solicitud').length,nConf=J.filter(j=>j._cli===me&&stOf(j,false)[0]==='Confirma que se hizo').length,nAll=nNew+nConf;
+  const tabMe=document.querySelector('.nav [data-tab=vMe]');if(tabMe){if(nAll)tabMe.setAttribute('data-n',nAll>9?'9+':String(nAll));else tabMe.removeAttribute('data-n')}
+  $('alertJ').hidden=!nAll;$('alertJ').textContent=!nAll?'':(nNew?`🔔 Tienes ${nNew} solicitud${nNew>1?'es':''} nueva${nNew>1?'s':''} de servicio. `:'')+(nConf?`✅ ${nConf} servicio${nConf>1?'s':''} por confirmar. `:'')+'Toca para ver →';
+  $('meTrab').innerHTML=!ok?'':J.length?J.slice(0,30).map(jobCard).join(''):'<div class="empty" style="padding:18px">Cuando solicites o recibas un servicio, aparece aquí con su chat.</div>';
+  $('meSeg').innerHTML=!ok?'':`<div class="sbox">${blk.length?`<b style="font-size:14px">Bloqueados</b>${blk.map(u=>`<div class="res"><span>${esc(nomOf(u))}</span><button class="lnk" data-act="unblk" data-id="${esc(u)}">Desbloquear</button></div>`).join('')}`:'<span style="color:var(--mut);font-size:14px">No has bloqueado a nadie.</span>'}
+   <button class="btn alt full" data-act="legal">Términos y privacidad</button><button class="lnk" data-act="delacc">Eliminar mi cuenta y mis datos</button></div>`;
+  $('secAdm').hidden=!(ok&&owner);
+  if(ok&&owner)renderAdm();
+}
+function renderAdm(){
+  const pv=vers.filter(v=>v.carnet&&!v.rech),out=[];
+  out.push(`<div class="sbox adm"><b>Verificaciones pendientes (${pv.length})</b>${pv.map(v=>`<div style="display:grid;gap:6px;border-top:1px solid var(--line);padding-top:8px"><b>${esc(nomOf(v._id))}</b><small style="color:var(--mut)">Enviada el ${esc(fdate(v.f))}</small><div class="rowb">${okImg(v.carnet)?`<img src="${v.carnet}" alt="Carnet">`:''}${okImg(v.selfie)?`<img src="${v.selfie}" alt="Selfie">`:''}</div><div class="rowb"><button class="btn" data-act="aver" data-id="${esc(v._id)}">Aprobar</button><button class="btn alt" data-act="rver" data-id="${esc(v._id)}">Rechazar</button></div></div>`).join('')||'<small style="color:var(--mut)">Nada por revisar.</small>'}</div>`);
+  const pr=[],pt=[];
+  for(const b of bols){const aC=(adm.recargas||{})[b._id]||[],aR=(adm.retiros||{})[b._id]||[];
+    for(const r of b.rec||[])if(!aC.some(a=>a.id===r.id))pr.push({...r,u:b._id});
+    for(const r of b.ret||[])if(!aR.some(a=>a.id===r.id))pt.push({...r,u:b._id})}
+  out.push(`<div class="sbox"><b>Recargas por confirmar (${pr.length})</b><small style="color:var(--mut)">Apruébalas solo cuando veas la transferencia en tu banco.</small>${pr.map(r=>`<div class="res"><span>${esc(nomOf(r.u))} · <b>${esc(clp(+r.m))}</b><br><small style="color:var(--mut)">${esc(fdate(r.f))}${r.ref?' · '+esc(r.ref):''}</small></span><button class="btn" data-act="arec" data-u="${esc(r.u)}" data-id="${esc(r.id)}">Aprobar</button></div>`).join('')}</div>`);
+  out.push(`<div class="sbox"><b>Retiros por pagar (${pt.length})</b>${pt.map(r=>`<div class="res"><span>${esc(nomOf(r.u))} · <b>${esc(clp(+r.m))}</b><br><small style="color:var(--mut)">${esc(r.datos||'')}</small></span><button class="btn" data-act="aret" data-u="${esc(r.u)}" data-id="${esc(r.id)}">Pagado</button></div>`).join('')}</div>`);
+  const R=reps.flatMap(d=>(d.items||[]).map(x=>({...x,by:d._id}))).sort((a,b)=>String(b.f).localeCompare(String(a.f))).slice(0,30);
+  out.push(`<div class="sbox"><b>Reportes (${R.length})</b>${R.map(x=>`<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px"><b>${esc(x.m)}</b> · ${esc(x.tipo)}: ${esc(x.nom||'')}<br><small style="color:var(--mut)">De ${esc(nomOf(x.by))} · ${esc(fdate(x.f))}</small>${x.t?`<div>${esc(x.t)}</div>`:''}</div>`).join('')}</div>`);
+  const V=Object.keys(adm.verificados||{});
+  out.push(`<div class="sbox"><b>Verificados (${V.length})</b>${V.map(u=>`<div class="res"><span>${esc(nomOf(u))}</span><button class="lnk" data-act="qver" data-id="${esc(u)}">Quitar</button></div>`).join('')}</div>`);
+  $('meAdm').innerHTML=out.join('');
+}
+/* solicitar servicio */
+function openSol(pid,pre){
+  pre=pre||{};const o=ofs.find(x=>x._id===pid);if(!o)return;
+  if(!me){openLogin('Inicia sesión para solicitar servicios.');return}
+  const sv=(o.servicios||[]).filter(s=>CAT[s.cat]),M=money(),last=myJobs()[0]||{},cat=pre.cat&&sv.some(s=>s.cat===pre.cat)?pre.cat:(sv[0]||{}).cat;
+  const pr=c=>{const s=sv.find(x=>x.cat===c);return s&&+s.precio>0?+s.precio:''};
+  $('shSol').innerHTML=`<h2>Solicitar a ${esc(o.nombre)}</h2><p style="margin:0;color:var(--mut);font-size:14px">Tu teléfono y dirección no se publican. Cuando ${esc(o.nombre)} acepte, coordinan por el chat de la app.</p>
+  <form id="fSol"><label>Tu nombre<input id="sNom" required maxlength="60"></label>
+  <label>Servicio<select id="sCat">${sv.map(s=>`<option value="${s.cat}"${s.cat===cat?' selected':''}>${esc(CAT[s.cat].n)}</option>`).join('')}</select></label>
+  <label>¿Para cuándo?<input id="sWhen" required maxlength="60" placeholder="Ej: sábado en la mañana"></label>
+  <label>Sector o villa<input id="sSec" maxlength="60" placeholder="Ej: El Trébol (sin número de casa)"></label>
+  <label>Detalle<textarea id="sDet" rows="3" maxlength="300" placeholder="Qué necesitas. No pongas tu dirección exacta."></textarea></label>
+  ${BOLSA?`<div><b style="font-size:13px">¿Cómo pagas?</b><div class="radio" style="margin-top:6px"><label><input type="radio" name="sPago" value="directo" checked><span><b>Directo con el vecino</b><br><small style="color:var(--mut)">Acuerdan el pago entre ustedes.</small></span></label><label><input type="radio" name="sPago" value="bolsa"><span><b>Con mi bolsa</b> · disponible ${esc(clp(M.saldo))}<br><small style="color:var(--mut)">Queda retenido y se libera cuando confirmes que el trabajo se hizo.</small></span></label></div></div><label id="sMontoL" hidden>Monto a pagar<input id="sMonto" type="number" min="1000" step="500" inputmode="numeric"></label>`:''}
+  ${legalChk('sLeg')}<p class="err" id="sErr"></p><button class="btn full" id="sOk">Enviar solicitud</button></form>`;
+  $('sNom').value=last.nomCli||ofs.find(x=>x._id===me)?.nombre||'';$('sWhen').value=pre.when||'';$('sDet').value=pre.det||'';
+  if($('sMonto'))$('sMonto').value=pr(cat);
+  solCtx={pid,ped:pre.ped||'',pr};openSh('sol');
+}
+$('shSol').addEventListener('change',e=>{if(e.target.name==='sPago')$('sMontoL').hidden=e.target.value!=='bolsa';if(e.target.id==='sCat'&&$('sMonto')&&solCtx)$('sMonto').value=solCtx.pr(e.target.value)});
+$('shSol').addEventListener('submit',async e=>{
+  e.preventDefault();const err=$('sErr');if(!solCtx)return;
+  if(!$('sLeg').checked){err.textContent='Acepta los términos para continuar.';return}
+  const pago=BOLSA&&document.querySelector('input[name=sPago]:checked')?.value==='bolsa'?'bolsa':'directo',monto=pago==='bolsa'?Math.round(+$('sMonto').value||0):0;
+  if(pago==='bolsa'){if(monto<1000){err.textContent='Escribe el monto a pagar (mínimo $1.000).';return}if(monto>money().saldo){err.textContent='Saldo insuficiente. Recarga tu bolsa o elige pago directo.';return}}
+  const mine=myJobs();if(mine.length>=50){err.textContent='Tienes demasiados servicios guardados.';return}
+  const j={id:nid(),prov:solCtx.pid,cat:$('sCat').value,cuando:$('sWhen').value.trim(),sector:$('sSec').value.trim(),detalle:$('sDet').value.trim(),pago,monto,estado:'activo',creado:today(),nomCli:$('sNom').value.trim(),msgs:[],ped:solCtx.ped};
+  $('sOk').disabled=true;
+  try{await saveMyJobs([j,...mine]);openTrab(me+'~'+j.id)}catch(x){err.textContent=errMsg(x);$('sOk').disabled=false}
+});
+/* servicio: estado, chat y acciones */
+function openTrab(k){trKey=k;openSh('trab');drawTrab()}
+function drawTrab(){
+  const box=$('shTrab'),j=jobs().find(x=>x.key===trKey);
+  if(!j){box.innerHTML='<h2>Enviando…</h2><p style="color:var(--mut)">Un momento.</p>';return}
+  const inp=$('tIn'),keep=inp?inp.value:'',foc=!!inp&&document.activeElement===inp;
+  const P=j.prov===me,c=CAT[j.cat]||CATS[0],[l,k]=stOf(j,P),o=ofs.find(x=>x._id===j.prov);
+  const open=j.estado==='activo'&&j.pe!=='rechazado',talk=open&&(j.pe==='aceptado'||j.pe==='terminado'),valid=ledger().ok.has(j.key);
+  const ch=chats[j.key]||{},ms=(Array.isArray(ch.msgs)?ch.msgs:[]).slice().sort((a,b)=>String(a.f).localeCompare(String(b.f))),mw=P?'p':'c';
+  const btn=(a,t,cls)=>`<button class="btn ${cls||''}" style="flex:1" data-act="${a}">${t}</button>`;
+  let act='';
+  if(P&&open&&!j.pe)act=btn('tacc','Aceptar')+btn('trech','Rechazar','alt');
+  if(P&&open&&j.pe==='aceptado')act=btn('tterm','Marcar como terminado');
+  if(!P&&open&&j.pe!=='terminado')act=btn('tcanc','Cancelar solicitud','alt');
+  if(!P&&open&&j.pe==='terminado')act=btn('tconf',j.pago==='bolsa'&&valid?'Confirmar y liberar '+esc(clp(+j.monto)):'Confirmar que se hizo');
+  if(!P&&j.estado==='confirmado'&&o&&!myRev[j.prov])act=`<button class="btn full" data-act="det" data-id="${esc(j.prov)}">Calificar a ${esc(o.nombre)}</button>`;
+  const pay=j.pago!=='bolsa'?'Directo entre vecinos':j.estado==='cancelado'||j.pe==='rechazado'?'Bolsa: el monto volvió al saldo':!valid?'Bolsa: saldo insuficiente, pago no válido':j.estado==='confirmado'?'Bolsa: '+clp(+j.monto)+' liberado':'Bolsa: '+clp(+j.monto)+' retenido hasta confirmar';
+  const sh=`Te aviso por seguridad: tengo un servicio de ${(CAT[j.cat]||{}).n||'hogar'} con ${o?o.nombre:'un vecino'} de Fixa${o&&o.comuna?' ('+o.comuna+')':''}, ${j.cuando||'hoy'}. Código ${String(j.id).toUpperCase()}.`;
+  const w=!P&&ch.tel?wa(ch.tel,'Hola, te escribo por el servicio de Fixa.'):'';
+  box.innerHTML=`<h2>${esc(c.n)}</h2><div class="meta" style="font-size:14px;margin-bottom:8px">${P?'Cliente: '+esc(j.nomCli||'Vecino'):'Con '+esc(nomOf(j.prov))+' '+vb(o)}</div>
+  <span class="stt ${k}">${esc(l)}</span>
+  <div class="rq" style="margin-top:12px;font-size:14px">${j.cuando?`<div><b>Cuándo:</b> ${esc(j.cuando)}</div>`:''}${j.sector?`<div><b>Sector:</b> ${esc(j.sector)}</div>`:''}${j.detalle?`<div><b>Detalle:</b> ${esc(j.detalle)}</div>`:''}<div><b>Pago:</b> ${esc(pay)}</div></div>
+  ${act?`<div class="rowb" style="margin-top:12px">${act}</div>`:''}
+  ${talk?`<h3 style="font-size:15px;margin:16px 0 8px">Chat</h3><div class="cmsg" id="tMs">${ms.length?ms.map(m=>`<div class="bub ${m.w===mw?'me':'bot'}">${esc(m.t)}</div>`).join(''):'<small style="color:var(--mut)">Escribe para coordinar. Da tu dirección exacta solo aquí.</small>'}</div>
+   <form id="fT" style="display:flex;gap:8px;margin-top:8px"><input id="tIn" maxlength="300" autocomplete="off" placeholder="Escribe un mensaje…" aria-label="Mensaje" style="flex:1;width:auto"><button class="btn">Enviar</button></form>
+   <div class="rowb" style="margin-top:10px"><a class="btn alt" style="flex:1" href="${esc('https://wa.me/?text='+encodeURIComponent(sh))}" target="_blank" rel="noopener">Compartir con un familiar</a>${w?`<a class="btn alt" style="flex:1" href="${esc(w)}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div>`
+   :open?'<div class="note" style="margin:12px 0 0">El chat se abre cuando el vecino acepte la solicitud.</div>':''}
+  <p style="color:var(--mut);font-size:12.5px;margin:14px 0 0">Nunca entregues claves ni datos bancarios por chat. Si algo sale mal, repórtalo.</p>
+  <div style="text-align:center"><button class="lnk" data-act="rep" data-t="servicio" data-id="${esc(P?j._cli:j.prov)}" data-nom="${esc(P?(j.nomCli||''):nomOf(j.prov))}">Reportar un problema</button></div>`;
+  const ni=$('tIn');if(ni){ni.value=keep;if(foc)ni.focus()}
+  const tm=$('tMs');if(tm)tm.scrollTop=tm.scrollHeight;
+}
+$('shTrab').addEventListener('submit',async e=>{
+  e.preventDefault();const t=$('tIn').value.trim(),j=jobs().find(x=>x.key===trKey);if(!t||!j)return;$('tIn').value='';
+  const m={t:t.slice(0,300),f:today()+'.'+String(Date.now()%1000).padStart(3,'0')};
+  m.w=j.prov===me?'p':'c';const ch=chats[j.key]||{};
+  try{await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,msgs:[...(Array.isArray(ch.msgs)?ch.msgs:[]),m].slice(-60)},{merge:true})}catch(x){$('tIn').value=t}
+});
+/* reportar */
+function openRep(t,id,nom){
+  repCtx={t,id,nom};
+  $('shRep').innerHTML=`<h2>Reportar</h2><p style="margin:0;color:var(--mut);font-size:14px">Solo el equipo de Fixa ve tu reporte.</p><form id="fRep"><label>Motivo<select id="rpM">${['Comportamiento inapropiado','Posible estafa','Perfil falso','No se presentó','Trabajo mal hecho','Otro'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>¿Qué pasó?<textarea id="rpT" rows="3" maxlength="400"></textarea></label>${id!==me?'<label class="chk"><input type="checkbox" id="rpB"> También bloquear a esta persona</label>':''}<p class="err" id="rpE"></p><button class="btn full" id="rpOk">Enviar reporte</button></form><p style="color:var(--mut);font-size:12.5px;margin:12px 0 0">Si estás en peligro, llama al 133 (Carabineros).</p>`;
+  openSh('rep');
+}
+$('shRep').addEventListener('submit',async e=>{
+  e.preventDefault();if(!db||!me||!repCtx){$('rpE').textContent='Inicia sesión para reportar.';return}
+  $('rpOk').disabled=true;
+  try{const s=await db.doc('reportes/'+me).get(),prev=(dat(s)||{}).items||[];
+    await db.doc('reportes/'+me).set({items:[...prev,{tipo:repCtx.t,id:repCtx.id,nom:repCtx.nom||'',m:$('rpM').value,t:$('rpT').value.trim(),f:today()}].slice(-30)});
+    if($('rpB')&&$('rpB').checked)await setBlk([...new Set([...blk,repCtx.id])]);
+    $('shRep').innerHTML='<h2>Gracias por avisar</h2><p style="color:var(--mut)">Revisaremos tu reporte. Si bloqueaste a esta persona, ya no la verás.</p><button class="btn full" data-act="close">Cerrar</button>'}
+  catch(x){$('rpE').textContent=errMsg(x);$('rpOk').disabled=false}
+});
+/* verificación de identidad (revisión manual del administrador) */
+function openVer(){
+  vf={};vFiles={};
+  $('shVer').innerHTML=`<h2>Verifica tu identidad</h2><p style="margin:0;color:var(--mut);font-size:14px">Solo el administrador ve estas fotos y se borran después de revisarlas.</p>
+  <form id="fVer"><label>1. Foto del frente de tu carnet<input type="file" id="vC" accept="image/jpeg,image/png,image/webp"></label><img id="vCi" alt="Vista previa del carnet" hidden style="width:100%;border-radius:14px">
+  <label>2. Selfie sosteniendo tu carnet<input type="file" id="vS" accept="image/jpeg,image/png,image/webp"></label><img id="vSi" alt="Vista previa de la selfie" hidden style="width:100%;border-radius:14px">
+  ${legalChk('vLeg')}<p class="err" id="vE"></p><button class="btn full" id="vOk">Enviar para revisión</button></form>`;
+  openSh('ver');
+}
+$('shVer').addEventListener('change',async e=>{const id=e.target.id;if(id!=='vC'&&id!=='vS')return;const fl=e.target.files[0];if(!fl)return;
+  try{vFiles[id]=fl;vf[id]=await shrinkTo(fl,720,.55);const im=$(id+'i');im.src=vf[id];im.hidden=false;$('vE').textContent=''}catch(x){$('vE').textContent='No se pudo leer la foto.'}});
+$('shVer').addEventListener('submit',async e=>{
+  e.preventDefault();const err=$('vE');let c=vf.vC,s=vf.vS;
+  if(!c||!s){err.textContent='Sube las dos fotos.';return}
+  if(!$('vLeg').checked){err.textContent='Acepta los términos para continuar.';return}
+  $('vOk').disabled=true;
+  try{if(c.length+s.length>230000){c=await shrinkTo(vFiles.vC,520,.5);s=await shrinkTo(vFiles.vS,520,.5)}
+    if(c.length+s.length>230000){err.textContent='Las fotos pesan demasiado. Prueba con otras.';$('vOk').disabled=false;return}
+    await db.doc('verif/'+me).set({carnet:c,selfie:s,f:today()});
+    $('shVer').innerHTML='<h2>¡Listo!</h2><p style="color:var(--mut)">Recibimos tus fotos. Te avisaremos en Mi cuenta cuando termine la revisión.</p><button class="btn full" data-act="close">Cerrar</button>'}
+  catch(x){err.textContent=errMsg(x);$('vOk').disabled=false}
+});
+/* bolsa: recargar y retirar */
+function openBol(mode){
+  bolMode=mode;const M=money();
+  $('shBol').innerHTML=mode==='rec'?`<h2>Recargar mi bolsa</h2><p style="margin:0;color:var(--mut);font-size:14px">Transfiere el monto y avísanos. Tu saldo aparece cuando confirmemos la transferencia.</p>
+  <div class="rq" style="margin-top:10px;font-size:14px"><b>Datos para transferir</b><div style="white-space:pre-line;color:var(--mut)">${esc(TRANSFER)}</div></div>
+  <form id="fBol"><div class="rowb">${[5000,10000,20000,50000].map(v=>`<button type="button" class="btn alt" data-m="${v}">${esc(clp(v))}</button>`).join('')}</div>
+  <label>Monto<input id="bM" type="number" min="1000" step="500" inputmode="numeric" required></label>
+  <label>N° o nombre de la transferencia (opcional)<input id="bR" maxlength="60"></label><p class="err" id="bE"></p><button class="btn full" id="bOk">Ya transferí, avisar</button></form>`
+  :`<h2>Retirar lo ganado</h2><p style="margin:0;color:var(--mut);font-size:14px">Disponible para retirar: <b>${esc(clp(Math.max(0,M.gan)))}</b></p>
+  <form id="fBol"><label>Monto<input id="bM" type="number" min="1000" step="500" inputmode="numeric" required></label>
+  <label>¿Dónde te depositamos?<textarea id="bR" rows="3" maxlength="200" required placeholder="Banco, tipo y número de cuenta, RUT"></textarea></label><p class="err" id="bE"></p><button class="btn full" id="bOk">Pedir retiro</button></form>`;
+  openSh('bol');
+}
+$('shBol').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)$('bM').value=b.dataset.m});
+$('shBol').addEventListener('submit',async e=>{
+  e.preventDefault();const err=$('bE'),m=Math.round(+$('bM').value||0),M=money();
+  if(m<1000){err.textContent='El monto mínimo es $1.000.';return}
+  if(bolMode==='ret'&&m>M.gan){err.textContent='No puedes retirar más de lo ganado.';return}
+  const cur=myBol||{},it={id:nid(),m,f:today()};if(bolMode==='rec')it.ref=$('bR').value.trim();else it.datos=$('bR').value.trim();
+  const doc={rec:(cur.rec||[]).slice(-49),ret:(cur.ret||[]).slice(-49)};doc[bolMode].push(it);
+  $('bOk').disabled=true;
+  try{await db.doc('bolsa/'+me).set(doc);$('shBol').innerHTML=`<h2>${bolMode==='rec'?'Aviso enviado':'Retiro pedido'}</h2><p style="color:var(--mut)">${bolMode==='rec'?'Cuando confirmemos tu transferencia, el saldo aparece en tu bolsa.':'Te depositaremos pronto. Lo verás en Mi bolsa.'}</p><button class="btn full" data-act="close">Cerrar</button>`}
+  catch(x){err.textContent=errMsg(x);$('bOk').disabled=false}
+});
+/* términos, privacidad y eliminar cuenta */
+function openLegal(){
+  shPrev=$('ov').classList.contains('on')&&shCur!=='legal'?shCur:'';
+  $('shLegal').innerHTML=`<h2>Términos y privacidad</h2>${owner?'<div class="note" style="margin:8px 0">Solo tú ves esto: es un borrador. Revísalo con un abogado antes de lanzar.</div>':''}<div class="legal">
+  <h3>Términos de uso</h3><ul><li>Fixa conecta a vecinos que necesitan un servicio con vecinos que lo ofrecen. No somos empleadores de quienes prestan servicios.</li><li>Cada vecino responde por la información que publica y por el trabajo que realiza.</li><li>Las reseñas solo se pueden dejar después de un servicio confirmado en la app.</li><li>Está prohibido publicar datos falsos, acosar, discriminar o intentar estafar. Podemos suspender cuentas reportadas.</li><li><b>Pagos:</b> por ahora el pago se acuerda directamente entre el cliente y el vecino.</li></ul>
+  <h3>Privacidad</h3><ul><li><b>Qué datos usamos:</b> nombre, comuna, servicios, fotos de trabajos, mensajes, reseñas y, si te verificas, una foto de tu carnet y una selfie.</li><li><b>Para qué:</b> mostrar perfiles, conectar vecinos, prevenir fraudes y verificar identidades.</li><li><b>Quién ve qué:</b> tu teléfono no se muestra públicamente; las fotos de verificación solo las ve el administrador y se borran después de revisarlas. Los reportes se guardan para proteger a la comunidad.</li><li><b>Tus derechos:</b> puedes pedir acceso, corrección o eliminación de tus datos y oponerte a su uso (Ley 19.628 y Ley 21.719). Puedes eliminar tu cuenta desde Mi cuenta.</li><li><b>Contacto:</b> ${esc(CONTACTO)}</li></ul></div>
+  <button class="btn full" style="margin-top:14px" data-act="legalok">${shPrev?'Volver':'Entendido'}</button>`;
+  openSh('legal');
+}
+function openDel(){
+  const M=money(),act=jobs().filter(j=>(j._cli===me||j.prov===me)&&j.estado==='activo'&&j.pe!=='rechazado'),tot=M.saldo+M.hold+Math.max(0,M.gan);
+  const stop=tot>0?`Tienes ${clp(tot)} en tu bolsa. Retíralo o escríbenos a ${CONTACTO} antes de eliminar tu cuenta.`:act.length?'Tienes servicios activos. Termínalos o cancélalos primero.':'';
+  $('shDel').innerHTML=`<h2>Eliminar mi cuenta</h2><p style="color:var(--mut);font-size:14px">Se borran tu perfil, pedidos, reseñas, chats, verificación y preferencias. No se puede deshacer.</p>${stop?`<div class="note" style="margin:10px 0">${esc(stop)}</div>`:`<label class="chk"><input type="checkbox" id="dOk"> Entiendo que esto es permanente</label><p class="err" id="dE"></p><button class="btn full" style="background:#d9472b" data-act="delgo">Eliminar todo</button>`}`;
+  openSh('delacc');
+}
+/* inicio de sesión con Firebase Auth */
+const authErr=x=>{const c=(x&&x.code)||'';return c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')?'Correo o contraseña incorrectos.':c.includes('email-already-in-use')?'Ese correo ya tiene cuenta. Toca Entrar.':c.includes('weak-password')?'La contraseña debe tener al menos 6 caracteres.':c.includes('invalid-email')?'Revisa el correo.':c.includes('popup')?'Se cerró la ventana de Google. Intenta de nuevo.':c.includes('unauthorized-domain')?'Este dominio no está autorizado en Firebase Authentication.':'No se pudo entrar. Intenta de nuevo.'};
+function openLogin(msg){
+  $('shLogin').innerHTML=`<h2>Entra a Fixa</h2><p style="margin:0;color:var(--mut);font-size:14px">${esc(msg||'Para publicar, solicitar servicios y verificarte.')}</p>
+  <button class="btn alt full" style="margin-top:14px" data-act="lgoogle"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2 5-4.4 6.6v5.5h7.1c4.1-3.8 6.5-9.4 6.5-16.1z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.4l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7C8.1 41.1 15.5 46 24 46z"/><path fill="#FBBC05" d="M11.8 28.2c-.4-1.3-.7-2.7-.7-4.2s.3-2.9.7-4.2v-5.7H4.5C3 17.1 2 20.4 2 24s1 6.9 2.5 9.9l7.3-5.7z"/><path fill="#EA4335" d="M24 10.8c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.2 29.9 2 24 2 15.5 2 8.1 6.9 4.5 14.1l7.3 5.7c1.7-5.2 6.5-9 12.2-9z"/></svg>Continuar con Google</button>
+  <form id="fLogin"><label>Correo<input id="lgE" type="email" required autocomplete="email"></label><label>Contraseña<input id="lgP" type="password" required minlength="6" autocomplete="current-password"></label><p class="err" id="lgErr"></p>
+  <div class="rowb"><button class="btn" style="flex:1" data-mode="in">Entrar</button><button class="btn alt" style="flex:1" data-mode="up">Crear cuenta</button></div>
+  <button type="button" class="lnk" data-act="lreset">Olvidé mi contraseña</button></form>`;
+  openSh('login');
+}
+$('shLogin').addEventListener('submit',async e=>{
+  e.preventDefault();const up=e.submitter&&e.submitter.dataset.mode==='up',em=$('lgE').value.trim(),pw=$('lgP').value;
+  $('lgErr').textContent='';
+  try{if(up)await fa.createUserWithEmailAndPassword(em,pw);else await fa.signInWithEmailAndPassword(em,pw)}catch(x){$('lgErr').textContent=authErr(x)}
+});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='login')openLogin();
+  if(a==='logout'){await fa.signOut()}
+  if(a==='lgoogle'){try{await fa.signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(x){if($('lgErr'))$('lgErr').textContent=authErr(x)}}
+  if(a==='lreset'){const em=$('lgE').value.trim();if(!em){$('lgErr').textContent='Escribe tu correo y vuelve a tocar aquí.';return}
+    try{await fa.sendPasswordResetEmail(em);$('lgErr').textContent='Te enviamos un correo para cambiar tu contraseña.'}catch(x){$('lgErr').textContent=authErr(x)}}
+});
+/* ofrecer ayuda a un pedido */
+function openOfp(u,id){
+  const p=pes.find(x=>x._uid===u&&x.id===id);if(!p||!db||!me)return;
+  if(!ofs.find(o=>o._id===me)){openOffer();$('oErr').textContent='Primero crea tu perfil para ofrecer ayuda.';return}
+  ofpCtx={u,id};
+  $('shOfp').innerHTML=`<h2>Ofrecer ayuda a ${esc(p.nombre)}</h2><p style="margin:0;color:var(--mut);font-size:14px">${esc(p.nombre)} verá tu perfil y tu mensaje. Si te elige, te llega una solicitud con chat.</p><form id="fOfp"><label>Mensaje<textarea id="opT" rows="3" maxlength="300" required placeholder="Ej: Hola, puedo ir el sábado en la mañana."></textarea></label><p class="err" id="opE"></p><button class="btn full" id="opOk">Enviar oferta</button></form>`;
+  openSh('ofp');
+}
+$('shOfp').addEventListener('submit',async e=>{
+  e.preventDefault();if(!ofpCtx)return;const t=$('opT').value.trim();if(!t)return;
+  const cur=rsp[me]||{},o={};for(const [k,v] of Object.entries(cur.ofp||{}))if(pes.some(p=>p._uid+'~'+p.id===k))o[k]=v;
+  o[ofpCtx.u+'~'+ofpCtx.id]={t,f:today()};$('opOk').disabled=true;
+  try{await db.doc('resp/'+me).set({...cur,ofp:o});closeSh()}catch(x){$('opE').textContent=errMsg(x);$('opOk').disabled=false}
+});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='close')closeSh();
+  else if(a==='sol')openSol(b.dataset.id);
+  else if(a==='trab')openTrab(b.dataset.key);
+  else if(a==='rep')openRep(b.dataset.t||'perfil',b.dataset.id,b.dataset.nom||nomOf(b.dataset.id));
+  else if(a==='legal')openLegal();
+  else if(a==='legalok'){shPrev?openSh(shPrev):closeSh()}
+  else if(!me){openLogin();return}
+  else if(a==='ver')openVer();
+  else if(a==='rec'||a==='ret')openBol(a);
+  else if(a==='delacc')openDel();
+  else if(a==='ofp')openOfp(b.dataset.uid,b.dataset.id);
+  else if(a==='eleg'){const p=pes.find(x=>x._uid===me&&x.id===b.dataset.id);if(p)openSol(b.dataset.u,{cat:p.cat,det:p.detalle,when:p.cuando,ped:p.id})}
+  else if(a==='blk'){try{await setBlk([...new Set([...blk,b.dataset.id])]);closeSh()}catch(x){}}
+  else if(a==='unblk'){try{await setBlk(blk.filter(u=>u!==b.dataset.id))}catch(x){}}
+  else if(a==='tacc'||a==='trech'||a==='tterm'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;b.disabled=true;try{await setProv(j.key,{e:a==='tacc'?'aceptado':a==='trech'?'rechazado':'terminado'});if(a==='tacc')await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,tel:(myPriv||{}).telefono||''},{merge:true})}catch(x){b.disabled=false}}
+  else if(a==='tcanc'||a==='tconf'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;b.disabled=true;try{await setCli(j.id,{estado:a==='tcanc'?'cancelado':'confirmado'})}catch(x){b.disabled=false}}
+  else if(a==='crec'||a==='cret'){const k=a==='crec'?'rec':'ret',cur=myBol||{};try{await db.doc('bolsa/'+me).set({rec:cur.rec||[],ret:cur.ret||[],[k]:(cur[k]||[]).filter(r=>r.id!==b.dataset.id)})}catch(x){}}
+  else if(a==='delgo'){if(!$('dOk').checked){$('dE').textContent='Marca la casilla para confirmar.';return}b.disabled=true;b.textContent='Eliminando…';
+    try{const okL=ledger().ok,del=async p=>{try{await db.doc(p).delete()}catch(x){}};
+      const keepC=myJobs().filter(j=>okL.has(me+'~'+j.id)).map(j=>({id:j.id,prov:j.prov,cat:j.cat,pago:j.pago,monto:j.monto,estado:j.estado,creado:j.creado,nomCli:'Cuenta eliminada',msgs:[]}));
+      if(keepC.length)await saveMyJobs(keepC);else await del('trabajos/'+me);
+      const t={};for(const [k,v] of Object.entries((rsp[me]||{}).t||{}))if(okL.has(k))t[k]={e:v.e,msgs:[]};
+      if(Object.keys(t).length)await db.doc('resp/'+me).set({t});else await del('resp/'+me);
+      for(const p of ['ofertas','pedidos','resenas','verif','bolsa'])await del(p+'/'+me);
+      for(const p of ['prefs','privado'])await del(p+'/'+me);
+      for(const k in chats)await del('chats/'+k);
+      try{localStorage.removeItem('mv-res');localStorage.removeItem('mv2')}catch(x){}res=[];
+      $('shDel').innerHTML='<h2>Cuenta eliminada</h2><p style="color:var(--mut)">Borramos tus datos. Gracias por usar Fixa.</p><button class="btn full" data-act="close">Cerrar</button>'}
+    catch(x){$('dE').textContent='No se pudo eliminar todo. Intenta de nuevo.';b.disabled=false;b.textContent='Eliminar todo'}}
+  else if(!owner)return;
+  else if(a==='aver'){const u=b.dataset.id;b.disabled=true;try{await setAdm({verificados:{...(adm.verificados||{}),[u]:today()}});await db.doc('verif/'+u).delete()}catch(x){b.disabled=false}}
+  else if(a==='rver'){const u=b.dataset.id;b.disabled=true;try{await db.doc('verif/'+u).set({rech:'las fotos no se ven claras o no coinciden con el carnet',f:today()})}catch(x){b.disabled=false}}
+  else if(a==='qver'){const v={...(adm.verificados||{})};delete v[b.dataset.id];try{await setAdm({verificados:v})}catch(x){}}
+  else if(a==='arec'||a==='aret'){const u=b.dataset.u,k=a==='arec'?'rec':'ret',K=a==='arec'?'recargas':'retiros',src=(bols.find(x=>x._id===u)||{})[k]||[],r=src.find(x=>x.id===b.dataset.id);if(!r)return;b.disabled=true;
+    try{await setAdm({[K]:{...(adm[K]||{}),[u]:[...((adm[K]||{})[u]||[]),{id:r.id,m:+r.m,f:today()}]}})}catch(x){b.disabled=false}}
+});
+
+render();
+(async()=>{
+  const u0=await new Promise(r=>{const off=fa.onAuthStateChanged(x=>{off();r(x)})});
+  db=fdb;me=u0?u0.uid:null;
+  if(me){try{owner=(await fs.doc('admins/'+me).get()).exists}catch(e){owner=false}}
+  fa.onAuthStateChanged(x=>{if((x?x.uid:null)!==me)location.reload()});
+  render();
+  const t=setTimeout(()=>{$('status').textContent='No se pudo conectar todavía; los datos pueden estar desactualizados.'},10000);
+  db.collection('ofertas').limit(1000).onSnapshot(s=>{ofs=s.docs.map(d=>({...d.data(),_id:d.id}));if(!s.metadata.fromCache){clearTimeout(t);$('status').hidden=true}render()},()=>{clearTimeout(t);$('status').hidden=false;$('status').textContent='No se pudieron cargar los servicios en este momento.'});
+  db.collection('pedidos').limit(1000).onSnapshot(s=>{pes=s.docs.flatMap(d=>(d.data().items||[]).filter(p=>p&&typeof p==='object').map(p=>({...p,_uid:d.id})));render()},()=>{});
+  db.collection('resenas').limit(1000).onSnapshot(s=>{revRaw=s.docs.map(d=>({id:d.id,r:d.data().r||{}}));recalc();render()},()=>{});
+  const lerr=x=>{if(!me)return;$('status').hidden=false;$('status').textContent='No se pudieron cargar tus solicitudes'+(x&&x.code==='permission-denied'?' (permiso denegado: revisa las reglas de Firestore).':'. Recarga la página.')};
+  db.collection('trabajos').limit(1000).onSnapshot(s=>{tbRaw=s.docs.flatMap(d=>(d.data().items||[]).filter(j=>j&&typeof j==='object'&&j.id&&j.prov&&j.prov!==d.id).map(j=>({...j,_cli:d.id})));recalc();render()},lerr);
+  db.collection('resp').limit(1000).onSnapshot(s=>{rsp={};for(const d of s.docs)rsp[d.id]=d.data()||{};recalc();render()},lerr);
+  db.doc('admin/estado').onSnapshot(d=>{adm=dat(d)||{};render()},()=>{});
+  if(me){db.doc('verif/'+me).onSnapshot(d=>{myVer=dat(d);render()},()=>{});db.doc('bolsa/'+me).onSnapshot(d=>{myBol=dat(d);render()},()=>{});db.doc('prefs/'+me).onSnapshot(d=>{blk=(dat(d)||{}).blk||[];render()},()=>{});
+    db.doc('privado/'+me).onSnapshot(d=>{myPriv=dat(d);render()},()=>{});
+    for(const f of ['cli','prov'])db.collection('chats').where(f,'==',me).onSnapshot(s=>{for(const k in chats)if(chats[k][f]===me)delete chats[k];for(const d of s.docs)chats[d.id]=d.data();render()},()=>{})}
+  if(owner){db.collection('verif').limit(200).onSnapshot(s=>{vers=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{});db.collection('bolsa').limit(1000).onSnapshot(s=>{bols=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{});db.collection('reportes').limit(500).onSnapshot(s=>{reps=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{})}
+})();
+}
+</script>
+</body>
+</html>
