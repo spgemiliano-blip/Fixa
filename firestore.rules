@@ -94,5 +94,10 @@ service cloud.firestore {
       allow read: if isMe(uid);
       allow write: if false;
     }
+    // Resultado de la verificación con Didit: público para mostrar la insignia, solo lo escribe el servidor
+    match /verificaciones/{uid} {
+      allow read: if true;
+      allow write: if false;
+    }
   }
 }
