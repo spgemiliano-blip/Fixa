@@ -312,6 +312,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script>
 {
 /* ===== Firebase: proyecto Fixa ===== */
@@ -708,9 +709,9 @@ function renderRes(){if(!$('meRes'))return;$('meRes').innerHTML=res.length?res.m
 const BOLSA=false;
 const TRANSFER='Aquí van tus datos de transferencia: banco, tipo y número de cuenta, RUT y correo (edítalos en el código: const TRANSFER).';
 const CONTACTO='contacto@fixa.cl';
-let chats={},myPriv=null,tbRaw=[],rsp={},adm={},revRaw=[],done=new Set(),blk=[],myVer=null,vers=[],myBol=null,bols=[],reps=[],shPrev='',shCur='',trKey=null,solCtx=null,repCtx=null,ofpCtx=null,bolMode='rec',vf={},vFiles={};
+let chats={},myPriv=null,tbRaw=[],rsp={},adm={},revRaw=[],done=new Set(),blk=[],myVer=null,vers=[],myBol=null,bols=[],reps=[],didv={},myDid=null,volvioVer=false,shPrev='',shCur='',trKey=null,solCtx=null,repCtx=null,ofpCtx=null,bolMode='rec',vf={},vFiles={};
 const dat=d=>{try{return d&&typeof d.data==='function'?d.data()||null:null}catch(e){return null}};
-const isVer=id=>!!(adm.verificados||{})[id];
+const isVer=id=>!!(adm.verificados||{})[id]||!!didv[id];
 const vb=o=>o&&isVer(o._id)?'<span class="badge ver">✓ VERIFICADO</span>':'';
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const nomOf=id=>ofs.find(o=>o._id===id)?.nombre||'Vecino';
@@ -757,10 +758,13 @@ function renderSafe(){
   const ok=!!(db&&me),U=fa.currentUser;
   $('meAuth').innerHTML=U?`<div class="sbox"><div class="res"><span><b>${esc(U.displayName||U.email||'Tu cuenta')}</b><br><small style="color:var(--mut)">${esc(U.email||'')}</small></span><button class="btn alt" data-act="logout">Salir</button></div>${owner?'<span class="stt ok">Administrador</span>':`<small style="color:var(--mut);word-break:break-all">Tu ID: ${esc(U.uid)}</small>`}</div>`
    :`<div class="sbox"><b>Inicia sesión</b><span style="color:var(--mut);font-size:14px">Para crear tu perfil, publicar pedidos, solicitar servicios y verificarte.</span><button class="btn full" data-act="login">Entrar o crear cuenta</button></div>`;
-  $('meVer').innerHTML=!ok?'':isVer(me)?`<div class="sbox"><b>✓ Identidad verificada</b><span style="color:var(--mut);font-size:14px">Tu perfil muestra la insignia VERIFICADO.</span></div>`
-   :myVer&&myVer.rech?`<div class="sbox"><b>Verificación rechazada</b><span style="color:var(--mut);font-size:14px">Motivo: ${esc(myVer.rech)}. Puedes enviarla de nuevo.</span><button class="btn full" data-act="ver">Enviar de nuevo</button></div>`
-   :myVer?`<div class="sbox"><b>Verificación en revisión</b><span style="color:var(--mut);font-size:14px">Estamos revisando las fotos de tu cédula y tu selfie. Se eliminarán una vez finalizada la revisión.</span></div>`
-   :`<div class="sbox"><b>Verifica tu identidad</b><span style="color:var(--mut);font-size:14px">Toma una foto de tu cédula por ambos lados y una selfie sosteniéndola. Los perfiles con la insignia VERIFICADO generan más confianza.</span><button class="btn full" data-act="ver">Verificar ahora</button></div>`;
+  const dE=(myDid||{}).estado||'',box=(t,d,btn)=>`<div class="sbox"><b>${t}</b><span style="color:var(--mut);font-size:14px">${d}</span>${btn?`<button class="btn full" data-act="ver">${btn}</button>`:''}</div>`;
+  $('meVer').innerHTML=!ok?'':isVer(me)?box('✓ Identidad verificada','Tu perfil muestra la insignia VERIFICADO.')
+   :dE==='In Review'?box('Verificación en revisión','Didit está revisando tu verificación. Te avisaremos aquí apenas termine.')
+   :dE==='Declined'?box('Verificación rechazada','No pudimos confirmar tu identidad. Revisa que tu cédula se vea completa, sin reflejos, y que haya buena luz para tu rostro.','Intentar de nuevo')
+   :(dE==='Not Started'||dE==='In Progress')&&volvioVer?box('Confirmando tu verificación…','Estamos recibiendo el resultado. Esto puede tardar unos segundos.')
+   :dE==='Not Started'||dE==='In Progress'?box('Verificación sin terminar','Empezaste a verificarte pero no terminaste. Puedes continuar donde quedaste.','Continuar verificación')
+   :box('Verifica tu identidad','Toma unos 2 minutos: una foto de tu cédula por ambos lados y una prueba rápida con la cámara para confirmar que eres tú. Los perfiles con la insignia VERIFICADO generan más confianza.','Verificar ahora');
   $('secBol').hidden=!ok||!BOLSA;
   if(ok&&BOLSA){const M=money();$('meBol').innerHTML=`<div class="sbox"><div class="kpi"><div><small>Disponible</small><b>${esc(clp(M.saldo))}</b></div><div><small>Retenido</small><b>${esc(clp(M.hold))}</b></div><div><small>Ganado</small><b>${esc(clp(Math.max(0,M.gan)))}</b></div></div>
    <span style="color:var(--mut);font-size:13px">Al pagar con tu bolsa, el dinero queda retenido y se libera al vecino solo cuando confirmas que el trabajo se hizo.</span>
@@ -950,38 +954,25 @@ $('shRep').addEventListener('submit',async e=>{
     $('shRep').innerHTML='<h2>Gracias por avisar</h2><p style="color:var(--mut)">Revisaremos tu reporte. Si bloqueaste a esta persona, ya no la verás.</p><button class="btn full" data-act="close">Cerrar</button>'}
   catch(x){$('rpE').textContent=errMsg(x);$('rpOk').disabled=false}
 });
-/* verificación de identidad (revisión manual del administrador) */
-const VPASOS=[
-  {id:'vC',t:'Paso 1 de 3: Frente de la cédula',d:'Fotografía el frente de tu cédula de identidad sobre una superficie plana. Verifica que se lean tu nombre, RUN y fotografía.',cap:'environment'},
-  {id:'vR',t:'Paso 2 de 3: Reverso de la cédula',d:'Ahora fotografía la parte de atrás de tu cédula, completa y sin reflejos.',cap:'environment'},
-  {id:'vS',t:'Paso 3 de 3: Selfie con tu cédula',d:'Tómate una selfie sosteniendo tu cédula junto a tu rostro. Ambos deben verse con claridad.',cap:'user'}];
-let vPaso=0;
-function openVer(){vf={};vFiles={};vPaso=0;drawVer();openSh('ver')}
-function drawVer(){
-  const P=VPASOS[vPaso],last=vPaso===VPASOS.length-1;
-  $('shVer').innerHTML=`<h2>Verificación de identidad</h2><p style="margin:0;color:var(--mut);font-size:14px">Las imágenes solo son revisadas por el equipo de Fixa y se eliminan una vez finalizada la revisión.</p>
-  <div style="display:flex;gap:6px;margin:12px 0">${VPASOS.map((x,i)=>`<span style="flex:1;height:5px;border-radius:3px;background:${i<=vPaso?'var(--acc)':'var(--line)'}"></span>`).join('')}</div>
-  <form id="fVer"><b>${esc(P.t)}</b><span style="color:var(--mut);font-size:14px">${esc(P.d)}</span>
-  <label class="btn alt full" style="text-align:center;cursor:pointer">${vf[P.id]?'Tomar otra foto':'📷 Tomar foto'}<input type="file" id="${P.id}" accept="image/*" capture="${P.cap}" hidden></label>
-  ${vf[P.id]?`<img src="${vf[P.id]}" alt="Vista previa" style="width:100%;border-radius:14px">`:''}
-  ${last?legalChk('vLeg'):''}<p class="err" id="vE"></p>
-  <div class="rowb">${vPaso?'<button type="button" class="btn alt" style="flex:1" data-act="vback">Atrás</button>':''}<button class="btn" style="flex:2" id="vOk"${vf[P.id]?'':' disabled'}>${last?'Enviar para revisión':'Continuar'}</button></div></form>`;
-}
-$('shVer').addEventListener('click',e=>{if(e.target.closest('[data-act=vback]')){vPaso=Math.max(0,vPaso-1);drawVer()}});
-$('shVer').addEventListener('change',async e=>{const id=e.target.id;if(!VPASOS.some(x=>x.id===id))return;const fl=e.target.files[0];if(!fl)return;
-  try{vFiles[id]=fl;vf[id]=await shrinkTo(fl,640,.5);drawVer()}catch(x){$('vE').textContent='No fue posible leer la imagen. Inténtalo nuevamente.'}});
-$('shVer').addEventListener('submit',async e=>{
-  e.preventDefault();const err=$('vE'),P=VPASOS[vPaso];
-  if(!vf[P.id]){err.textContent='Debes tomar la foto para continuar.';return}
-  if(vPaso<VPASOS.length-1){vPaso++;drawVer();return}
+/* verificación de identidad automática con Didit (cédula + prueba de vida + coincidencia de rostro) */
+function openVer(){
+  $('shVer').innerHTML=`<h2>Verificación de identidad</h2><p style="margin:0;color:var(--mut);font-size:14px">La verificación la hace <b>Didit</b>, un servicio especializado. Te pedirá:</p>
+  <div class="rq" style="margin:10px 0;font-size:14px"><b>1. Tu cédula por ambos lados</b><b>2. Una prueba rápida con la cámara frontal</b><span style="color:var(--mut)">Fixa solo guarda si quedaste verificado o no. Tus fotos no se guardan en Fixa.</span></div>
+  ${legalChk('vLeg')}<p class="err" id="vE"></p>
+  <button class="btn full" id="vOk" data-act="vgo">Comenzar verificación</button>`;
+  openSh('ver')}
+$('shVer').addEventListener('click',async e=>{
+  if(!e.target.closest('[data-act=vgo]'))return;
+  const err=$('vE'),b=$('vOk');
   if(!$('vLeg').checked){err.textContent='Debes aceptar los términos para continuar.';return}
-  $('vOk').disabled=true;
-  let c=vf.vC,r=vf.vR,s=vf.vS;
-  try{if(c.length+r.length+s.length>230000){c=await shrinkTo(vFiles.vC,480,.45);r=await shrinkTo(vFiles.vR,480,.45);s=await shrinkTo(vFiles.vS,480,.45)}
-    if(c.length+r.length+s.length>230000){err.textContent='Las imágenes superan el tamaño permitido. Inténtalo con otras fotos.';$('vOk').disabled=false;return}
-    await db.doc('verif/'+me).set({carnet:c,reverso:r,selfie:s,f:today()});
-    $('shVer').innerHTML='<h2>Solicitud enviada</h2><p style="color:var(--mut)">Recibimos tus imágenes. Te informaremos en Mi cuenta cuando finalice la revisión.</p><button class="btn full" data-act="close">Cerrar</button>'}
-  catch(x){err.textContent=errMsg(x);$('vOk').disabled=false}
+  if(!me){err.textContent='Debes iniciar sesión.';return}
+  b.disabled=true;b.textContent='Abriendo Didit…';err.textContent='';
+  try{const r=await firebase.app().functions('us-central1').httpsCallable('crearVerificacion')();
+    const d=(r&&r.data)||{};
+    if(d.yaVerificado){closeSh();render();return}
+    if(!d.url)throw new Error('sin url');
+    location.href=d.url}
+  catch(x){err.textContent=x&&x.code==='functions/unauthenticated'?'Debes iniciar sesión.':'No se pudo iniciar la verificación. Intenta de nuevo en unos minutos.';b.disabled=false;b.textContent='Comenzar verificación'}
 });
 /* bolsa: recargar y retirar */
 function openBol(mode){
@@ -1012,7 +1003,7 @@ function openLegal(){
   shPrev=$('ov').classList.contains('on')&&shCur!=='legal'?shCur:'';
   $('shLegal').innerHTML=`<h2>Términos y privacidad</h2>${owner?'<div class="note" style="margin:8px 0">Solo tú ves esto: es un borrador. Revísalo con un abogado antes de lanzar.</div>':''}<div class="legal">
   <h3>Términos de uso</h3><ul><li>Fixa conecta a vecinos que necesitan un servicio con vecinos que lo ofrecen. No somos empleadores de quienes prestan servicios.</li><li>Cada vecino responde por la información que publica y por el trabajo que realiza.</li><li>Las reseñas solo se pueden dejar después de un servicio confirmado en la app.</li><li>Está prohibido publicar datos falsos, acosar, discriminar o intentar estafar. Podemos suspender cuentas reportadas.</li><li><b>Pagos:</b> por ahora el pago se acuerda directamente entre el cliente y el vecino.</li></ul>
-  <h3>Privacidad</h3><ul><li><b>Qué datos usamos:</b> nombre, comuna, servicios, fotos de trabajos, mensajes, reseñas y, si te verificas, fotos de tu cédula por ambos lados y una selfie con ella.</li><li><b>Para qué:</b> mostrar perfiles, conectar vecinos, prevenir fraudes y verificar identidades.</li><li><b>Quién ve qué:</b> tu teléfono no se muestra públicamente; las fotos de verificación solo las ve el administrador y se borran después de revisarlas. Los reportes se guardan para proteger a la comunidad.</li><li><b>Tus derechos:</b> puedes pedir acceso, corrección o eliminación de tus datos y oponerte a su uso (Ley 19.628 y Ley 21.719). Puedes eliminar tu cuenta desde Mi cuenta.</li><li><b>Contacto:</b> ${esc(CONTACTO)}</li></ul></div>
+  <h3>Privacidad</h3><ul><li><b>Qué datos usamos:</b> nombre, comuna, servicios, fotos de trabajos, mensajes, reseñas y, si te verificas, el resultado de tu verificación de identidad.</li><li><b>Para qué:</b> mostrar perfiles, conectar vecinos, prevenir fraudes y verificar identidades.</li><li><b>Quién ve qué:</b> tu teléfono no se muestra públicamente; la verificación de identidad la procesa Didit (proveedor externo), que ve tu cédula y tu rostro; Fixa solo guarda si quedaste verificado. Los reportes se guardan para proteger a la comunidad.</li><li><b>Tus derechos:</b> puedes pedir acceso, corrección o eliminación de tus datos y oponerte a su uso (Ley 19.628 y Ley 21.719). Puedes eliminar tu cuenta desde Mi cuenta.</li><li><b>Contacto:</b> ${esc(CONTACTO)}</li></ul></div>
   <button class="btn full" style="margin-top:14px" data-act="legalok">${shPrev?'Volver':'Entendido'}</button>`;
   openSh('legal');
 }
@@ -1116,6 +1107,9 @@ render();
   db.collection('trabajos').limit(1000).onSnapshot(s=>{tbRaw=s.docs.flatMap(d=>(d.data().items||[]).filter(j=>j&&typeof j==='object'&&j.id&&j.prov&&j.prov!==d.id).map(j=>({...j,_cli:d.id})));recalc();render()},lerr);
   db.collection('resp').limit(1000).onSnapshot(s=>{rsp={};for(const d of s.docs)rsp[d.id]=d.data()||{};recalc();render()},lerr);
   db.doc('admin/estado').onSnapshot(d=>{adm=dat(d)||{};render()},()=>{});
+  db.collection('verificaciones').where('verificado','==',true).limit(2000).onSnapshot(s=>{didv={};for(const d of s.docs)didv[d.id]=1;render()},()=>{});
+  if(me)db.doc('verificaciones/'+me).onSnapshot(d=>{myDid=dat(d);render()},()=>{});
+  if(new URLSearchParams(location.search).has('verificacion')){volvioVer=true;history.replaceState(null,'',location.pathname);const tb=document.querySelector('.nav [data-tab=vMe]');if(tb)tb.click();setTimeout(()=>{volvioVer=false;render()},45000)}
   db.collection('feed').limit(800).onSnapshot(s=>{feed=s.docs.map(d=>({...d.data(),_id:d.id}));renderFeed()},()=>{});
   if(me)db.doc('sanciones/'+me).onSnapshot(d=>{myBan=dat(d);render()},()=>{});
   if(me){db.doc('verif/'+me).onSnapshot(d=>{myVer=dat(d);render()},()=>{});db.doc('bolsa/'+me).onSnapshot(d=>{myBol=dat(d);render()},()=>{});db.doc('prefs/'+me).onSnapshot(d=>{blk=(dat(d)||{}).blk||[];render()},()=>{});
