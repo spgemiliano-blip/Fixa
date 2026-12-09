@@ -136,7 +136,6 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
   <div class="sec" id="secBol" hidden><h2>Mi bolsa <small>recarga y paga servicios</small></h2><div id="meBol"></div></div>
   <div class="sec"><h2>Mis servicios <small>solicitudes y chats</small></h2><div class="list" id="meTrab"></div></div>
   <div class="sec"><h2>Tu plan <small>para prestadores</small></h2><div class="list" id="mePlan"></div></div>
-  <div class="sec"><h2>Mis horas <small>reservas de prueba</small></h2><div class="list" id="meRes"></div></div>
   <div class="sec"><h2>Mis pedidos</h2><div class="list" id="meReq"></div></div>
   <div class="sec"><h2>Seguridad</h2><div id="meSeg"></div></div>
   <div class="sec" id="secAdm" hidden><h2>Administrador <small>solo tú lo ves</small></h2><div class="list" id="meAdm"></div></div>
@@ -283,8 +282,8 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 .res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
 </style>
 <button class="fab" data-act="bot" aria-label="Abrir asistente para tomar hora"><span class="av"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="5" fill="#0c1511"/><circle cx="9.5" cy="13" r="1.6" fill="#d4f75c"/><circle cx="14.5" cy="13" r="1.6" fill="#d4f75c"/><path d="M12 7V4" stroke="#0c1511" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.5" r="1.5" fill="#0c1511"/></svg></span>Hora</button>
-<div class="chat" id="chat" role="dialog" aria-modal="true" aria-label="Asistente Manito">
-  <div class="ch"><span class="av"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="5" fill="#0c1511"/><circle cx="9.5" cy="13" r="1.6" fill="#d4f75c"/><circle cx="14.5" cy="13" r="1.6" fill="#d4f75c"/><path d="M12 7V4" stroke="#0c1511" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.5" r="1.5" fill="#0c1511"/></svg></span><div><b>Manito <span class="test">PRUEBA</span></b><small>Asistente para tomar horas</small></div><button class="x" id="cX" aria-label="Cerrar chat">×</button></div>
+<div class="chat" id="chat" role="dialog" aria-modal="true" aria-label="Asistente Fixy">
+  <div class="ch"><span class="av"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="5" fill="#0c1511"/><circle cx="9.5" cy="13" r="1.6" fill="#d4f75c"/><circle cx="14.5" cy="13" r="1.6" fill="#d4f75c"/><path d="M12 7V4" stroke="#0c1511" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.5" r="1.5" fill="#0c1511"/></svg></span><div><b>Fixy</b><small>Asistente para tomar horas</small></div><button class="x" id="cX" aria-label="Cerrar chat">×</button></div>
   <div class="msgs" id="msgs" aria-live="polite"></div>
   <div class="chips" id="chips"></div>
   <form class="cin" id="cForm"><input id="cIn" placeholder="Escribe aquí…" autocomplete="off" aria-label="Mensaje"><button aria-label="Enviar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
@@ -437,7 +436,7 @@ function drawDet(){
   $('det').innerHTML=`${ph.length?`<div class="gal">${ph.map(s=>`<img src="${s}" alt="Trabajo de ${esc(o.nombre)}">`).join('')}</div>`:`<div class="ban" style="background:${c.b}">${ico(c)}</div>`}
   <div style="margin:14px 0 4px"><h2>${esc(o.nombre)}${o.ejemplo?'<span class="badge">EJEMPLO</span>':''}${vb(o)}${bdg(o)}</h2><div class="meta" style="font-size:14px">${av?`<span class="st">★ ${av.a.toFixed(1)} <i>(${av.n} reseña${av.n>1?'s':''})</i></span>·`:''}<span>${esc(o.comuna)}, ${esc(o.region)}</span></div></div>
   ${!o.ejemplo&&o._id!==me?`<button class="btn full" style="margin-top:10px" data-act="sol" data-id="${esc(o._id)}">Solicitar servicio</button>`:''}
-  <button class="btn full" style="margin-top:8px;background:#0c1511" data-act="botp">Tomar hora con el asistente (prueba)</button>
+  <button class="btn full" style="margin-top:8px;background:#0c1511" data-act="botp">Tomar hora con Fixy</button>
   <div class="note" style="margin:10px 0">${o.ejemplo?'Perfil de ejemplo: el contacto está desactivado.':(isVer(o._id)?'✓ Identidad verificada por Fixa. ':'Este vecino aún no verifica su identidad. ')+'Su teléfono se comparte solo cuando acepta tu solicitud.'}</div>
   <h3 style="font-size:15px;margin:14px 0 8px">Servicios</h3><div class="tags">${(o.servicios||[]).filter(s=>CAT[s.cat]).map(s=>`<span class="tag">${esc(CAT[s.cat].n)}${+s.precio>0?` · <b>desde ${esc(clp(+s.precio))}</b>`:''}</span>`).join('')}</div>
   ${o.descripcion?`<h3 style="font-size:15px;margin:16px 0 4px">Sobre mí</h3><div style="font-size:14px">${esc(o.descripcion)}</div>`:''}
@@ -541,7 +540,7 @@ $('fReq').onsubmit=async e=>{
   $('qOk').disabled=false;
 };
 
-/* asistente de prueba para tomar hora */
+/* Fixy: asistente para tomar hora (crea solicitudes reales en trabajos) */
 const ALLC=Object.entries(REG).flatMap(([r,l])=>l.map(c=>({c,r})));
 const B={d:{},cb:null,opts:[],free:false};
 let res=[];try{res=JSON.parse(localStorage.getItem('mv-res')||'[]')}catch(e){}
@@ -563,8 +562,10 @@ $('cForm').onsubmit=e=>{
   if(B.free)return pick(t,t);
   bub(t,'me');bub('Para esta parte toca una de las opciones de abajo.','bot');
 };
-const openBot=(pre,next)=>{msgs.innerHTML='';B.d={...pre};$('chat').classList.add('on');$('chips').innerHTML='';
-  bub('¡Hola! Soy Manito y te ayudo a tomar una hora con un vecino.\nEsto es solo una prueba: la reserva no se envía a nadie.','bot');
+const openBot=(pre,next)=>{if(!me){openLogin('Inicia sesión para pedir una hora con Fixy.');return}
+  msgs.innerHTML='';B.d={...pre};if(!B.d.nom){const u=fa.currentUser;B.d.nom=(ofs.find(o=>o._id===me)||{}).nombre||(u&&u.displayName)||''}
+  $('chat').classList.add('on');$('chips').innerHTML='';
+  bub('¡Hola! Soy Fixy y te ayudo a pedir una hora con un vecino de tu comuna.','bot');
   if(next)return next();B.d.cat?(B.d.prov?askDay():askCom()):askCat()};
 $('cX').onclick=()=>$('chat').classList.remove('on');
 const askCat=()=>ask('¿Qué servicio necesitas?',CATS.map(c=>({l:c.n,v:c.k})),null,v=>{B.d.cat=v;askCom()});
@@ -582,9 +583,11 @@ function askComTxt(msg){
   });
 }
 function askProv(){
-  const l=ofs.filter(o=>(o.servicios||[]).some(s=>s.cat===B.d.cat)&&(o.comuna===B.d.com||(o.cobertura||[]).includes(B.d.com))).sort((a,b)=>(isOn(b,'dst')+isOn(b,'pro'))-(isOn(a,'dst')+isOn(a,'pro')));
+  const l=ofs.filter(o=>o._id!==me&&!o.ejemplo&&!blk.includes(o._id)&&(o.servicios||[]).some(s=>s.cat===B.d.cat)&&(o.comuna===B.d.com||(o.cobertura||[]).includes(B.d.com))).sort((a,b)=>(isOn(b,'dst')+isOn(b,'pro'))-(isOn(a,'dst')+isOn(a,'pro')));
   const pr=o=>{const s=(o.servicios||[]).find(x=>x.cat===B.d.cat);return s&&+s.precio>0?+s.precio:0};
-  if(!l.length){B.d.prov={nombre:'Vecino de prueba',precio:0};bub(`Todavía no hay vecinos que hagan ${CAT[B.d.cat].n.toLowerCase()} en ${B.d.com}. Para la prueba te asigno a "Vecino de prueba".`,'bot');return askDay()}
+  if(!l.length)return ask(`Todavía no hay vecinos que hagan ${CAT[B.d.cat].n.toLowerCase()} en ${B.d.com}. ¿Qué hacemos?`,
+    [{l:'Buscar en otra comuna',v:'com'},{l:'Publicar un pedido',v:'ped'},{l:'Cerrar',v:'no'}],null,
+    v=>{if(v==='com')return askComTxt();$('cX').click();if(v==='ped')openReq()});
   ask(`Encontré ${l.length} vecino${l.length>1?'s':''} en ${B.d.com}. ¿Con quién quieres la hora?`,
     [...l.slice(0,4).map(o=>{const a=avg(o._id),p=pr(o);return{l:o.nombre+(a?' · ★'+a.a.toFixed(1):'')+(p?' · desde '+clp(p):''),v:o}}),{l:'Cualquiera disponible',v:l[0]}],null,
     o=>{B.d.prov={id:o._id,nombre:o.nombre,precio:pr(o)};askDay()});
@@ -595,22 +598,28 @@ function askDay(){
   ask('¿Qué día te acomoda?',days,null,(v,l)=>{B.d.dia=v;B.d.diaL=l;askHour()});
 }
 function askHour(){
-  const all=['09:00','10:30','12:00','14:00','15:30','17:00'],h=[...(B.d.dia+B.d.prov.nombre)].reduce((s,c)=>s+c.charCodeAt(0),0);
-  const free=all.filter((_,i)=>i!==h%6&&i!==(h>>2)%6);
-  ask(`Estas horas están libres el ${B.d.diaL}:`,free.map(x=>({l:x,v:x})),null,v=>{B.d.hora=v;B.d.nom?confirmBot():askName()});
+  const all=['09:00','10:30','12:00','14:00','15:30','17:00'];
+  ask(`¿A qué hora te acomoda el ${B.d.diaL}? ${B.d.prov.nombre} te confirma si puede.`,all.map(x=>({l:x,v:x})),null,v=>{B.d.hora=v;B.d.nom?confirmBot():askName()});
 }
 const askName=()=>ask('¿A nombre de quién dejo la hora?',[],'Tu nombre',t=>{B.d.nom=t.slice(0,40);confirmBot()});
 function confirmBot(){
   const d=B.d;
   setTimeout(()=>bub(`Resumen de tu hora\nServicio: ${CAT[d.cat].n}\nCon: ${d.prov.nombre}\nDónde: ${d.com}\nCuándo: ${d.diaL} a las ${d.hora}\nA nombre de: ${d.nom}${d.prov.precio?'\nPrecio desde: '+clp(d.prov.precio):''}`,'bot card'),300);
-  setTimeout(()=>ask('¿Confirmo la reserva?',[{l:'Confirmar',v:'ok'},{l:'Cambiar día u hora',v:'dia'},{l:'Cancelar',v:'no'}],null,v=>{
+  setTimeout(()=>ask(`¿Le envío la solicitud a ${d.prov.nombre}?`,[{l:'Confirmar',v:'ok'},{l:'Cambiar día u hora',v:'dia'},{l:'Cancelar',v:'no'}],null,v=>{
     if(v==='dia')return askDay();
-    if(v==='no'){bub('Listo, no reservé nada. Cuando quieras volvemos a intentar.','bot');return ask('¿Algo más?',[{l:'Tomar otra hora',v:1},{l:'Cerrar',v:0}],null,v=>v?openBot({}):$('cX').click())}
-    const code='MV-'+Math.random().toString(36).slice(2,6).toUpperCase();
-    res.unshift({code,cat:d.cat,prov:d.prov.nombre,com:d.com,dia:d.dia,diaL:d.diaL,hora:d.hora,nom:d.nom});res=res.slice(0,20);saveRes();render();
-    bub(`¡Hora reservada! Tu código es ${code}.\nLa verás en Mi cuenta. Recuerda: es una reserva de prueba, ${d.prov.nombre} no recibe aviso.`,'bot');
-    ask('¿Algo más?',[{l:'Tomar otra hora',v:1},{l:'Ver mis horas',v:2},{l:'Cerrar',v:0}],null,v=>{if(v===1)openBot({nom:d.nom});else{$('cX').click();if(v===2)document.querySelector('.nav [data-tab=vMe]').click()}});
+    if(v==='no'){bub('Listo, no envié nada. Cuando quieras volvemos a intentar.','bot');return ask('¿Algo más?',[{l:'Tomar otra hora',v:1},{l:'Cerrar',v:0}],null,v=>v?openBot({}):$('cX').click())}
+    sendBot(d);
   }),700);
+}
+async function sendBot(d){
+  if(!db||!me){$('cX').click();openLogin('Inicia sesión para pedir una hora.');return}
+  if(!d.prov||!d.prov.id){bub('No encontré a ese vecino. Intenta de nuevo.','bot');return openBot({nom:d.nom})}
+  const mine=myJobs();if(mine.length>=50){bub('Tienes demasiados servicios guardados. Borra algunos terminados en Mi cuenta.','bot');return}
+  const j={id:nid(),prov:d.prov.id,cat:d.cat,cuando:`${d.diaL} a las ${d.hora}`,sector:d.com,detalle:'Hora pedida con Fixy',pago:'directo',monto:0,estado:'activo',creado:today(),nomCli:d.nom,msgs:[],ped:''};
+  const w=bub('Enviando…','bot typing');
+  try{await saveMyJobs([j,...mine]);w.remove()}catch(x){w.remove();bub(errMsg(x),'bot');return ask('¿Intento de nuevo?',[{l:'Sí',v:1},{l:'Cerrar',v:0}],null,v=>v?sendBot(d):$('cX').click())}
+  bub(`¡Listo! Le envié tu solicitud a ${d.prov.nombre} para el ${d.diaL} a las ${d.hora}.\nCuando la acepte, coordinan por el chat. La ves en Mi cuenta → Mis servicios.`,'bot');
+  ask('¿Algo más?',[{l:'Ver mi solicitud',v:2},{l:'Pedir otra hora',v:1},{l:'Cerrar',v:0}],null,v=>{if(v===1)return openBot({nom:d.nom});$('cX').click();if(v===2)openTrab(me+'~'+j.id)});
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
@@ -621,7 +630,7 @@ document.addEventListener('click',e=>{
     else if(s)go(s.cat)}
   if(b.dataset.act==='delr'){res=res.filter(r=>r.code!==b.dataset.code);saveRes();render()}
 });
-function renderRes(){$('meRes').innerHTML=res.length?res.map(r=>`<div class="rq res"><div><b>${esc(CAT[r.cat]?.n||'Servicio')} · ${esc(r.diaL)} ${esc(r.hora)}</b><div class="meta">${esc(r.prov)} · ${esc(r.com)} · ${esc(r.code)}</div></div><button class="lnk" data-act="delr" data-code="${esc(r.code)}">Cancelar</button></div>`).join(''):'<div class="empty" style="padding:18px">No tienes horas. Toca "Tomar hora" para probar el asistente.</div>'}
+function renderRes(){if(!$('meRes'))return;$('meRes').innerHTML=res.length?res.map(r=>`<div class="rq res"><div><b>${esc(CAT[r.cat]?.n||'Servicio')} · ${esc(r.diaL)} ${esc(r.hora)}</b><div class="meta">${esc(r.prov)} · ${esc(r.com)} · ${esc(r.code)}</div></div><button class="lnk" data-act="delr" data-code="${esc(r.code)}">Cancelar</button></div>`).join(''):'<div class="empty" style="padding:18px">No tienes horas. Toca "Tomar hora" para probar el asistente.</div>'}
 
 /* ===== seguridad: verificación, servicios con chat, reportes, bloqueos y bolsa ===== */
 /* BOLSA=false oculta el pago con saldo. Cambia TRANSFER y CONTACTO por tus datos reales. */
