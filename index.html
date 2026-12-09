@@ -125,8 +125,10 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 <section id="vReq" hidden>
   <header class="hd"><h1 style="font-size:24px;letter-spacing:-.02em">Pedidos</h1><button class="loc" data-act="loc"><span class="locTxt">Todo Chile</span></button></header>
   <p style="margin:0 18px;color:var(--mut);font-size:14px">Personas de tu zona que buscan ayuda. Si haces ese trabajo, escríbeles.</p>
+  <div class="sec" id="secSol" hidden><h2>Solicitudes por confirmar <small>horas que te pidieron</small></h2><div class="list" id="meSol"></div></div>
   <div class="sec" style="padding-top:12px"><button class="btn full" data-act="req">+ Publicar un pedido</button></div>
-  <div class="sec" id="secTrab"><h2>Mis servicios <small>solicitudes, chats y reseñas</small></h2><div class="list" id="meTrab"></div></div>
+  <div class="sec" id="secTrab"><h2>Próximos servicios <small>agendados y chats</small></h2><div class="list" id="meTrab"></div></div>
+  <div class="sec" id="secHist" hidden><details><summary style="font-weight:800;font-size:17px;cursor:pointer">Historial <small style="color:var(--mut);font-weight:600">(<span id="histN">0</span>)</small></summary><div class="list" id="meHist" style="margin-top:10px"></div></details></div>
   <div class="sec"><h2>Mis pedidos</h2><div class="list" id="meReq"></div></div>
   <div class="sec"><h2><span id="rTitle">Pedidos recientes</span><small id="rCount"></small></h2><div class="list" id="rList"></div></div>
 </section>
@@ -149,10 +151,19 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
     <p style="color:var(--mut);font-size:12.5px;margin:16px 0 0">Puedes pagar directo al vecino o con tu bolsa. Nunca entregues claves ni datos bancarios por chat, y reporta cualquier problema.</p>
   </div>
 </section>
+<section id="vCom" hidden>
+  <header class="hd"><h1 style="font-size:24px;letter-spacing:-.02em">Comunidad</h1></header>
+  <p style="margin:0 18px;color:var(--mut);font-size:14px">Conversa con tus vecinos, pide cosas que no están en las categorías o recomienda a alguien. <b>Sin insultos:</b> quien insulta queda suspendido una semana, y si se repite, sale de Fixa.</p>
+  <div class="sec" style="padding-top:12px" id="feedBox"></div>
+  <div class="sec"><div class="chips" id="feedTabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"></div><div class="list" id="feedList"></div></div>
+</section>
 </div>
 
 <style>
-.nav{position:absolute;left:12px;right:12px;bottom:14px;height:70px;background:var(--sf);border-radius:26px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;box-shadow:0 10px 30px #0c151526,0 0 0 1px var(--line);z-index:5}
+.post .tg{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--sf2)}
+.post .rp{border-left:3px solid var(--line);padding:2px 0 2px 10px;font-size:14px}
+.ftab{border:0;border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;background:var(--sf2);color:var(--mut)}.ftab[aria-pressed=true]{background:#0c1511;color:#fff}
+.nav{position:absolute;left:12px;right:12px;bottom:14px;height:70px;background:var(--sf);border-radius:26px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;box-shadow:0 10px 30px #0c151526,0 0 0 1px var(--line);z-index:5}
 .nav button{border:0;background:none;display:grid;justify-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--mut);min-height:56px}
 .nav button svg{width:24px;height:24px}
 .nav button[aria-current=page]{color:var(--acc)}
@@ -166,6 +177,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
   <button data-tab="vHome" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Inicio</button>
   <button data-tab="vReq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Pedidos</button>
   <button data-act="add" aria-label="Publicar"><span class="plus"><svg viewBox="0 0 24 24" width="26" height="26" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
+  <button data-tab="vCom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M18 9h2a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v2l-3-2h-4" stroke-linecap="round"/></svg>Comunidad</button>
   <button data-tab="vMe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" stroke-linecap="round"/></svg>Mi cuenta</button>
 </nav>
 
@@ -226,6 +238,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
   <div data-sh="delacc" id="shDel"></div>
   <div data-sh="ofp" id="shOfp"></div>
   <div data-sh="login" id="shLogin"></div>
+  <div data-sh="ban" id="shBan"></div>
 
   <div data-sh="offer">
     <h2 id="oTitle">Ofrece tus servicios</h2><p style="margin:0;color:var(--mut);font-size:14px">Tu perfil aparece a los vecinos que buscan en tu zona.</p>
@@ -378,7 +391,7 @@ function drawPlan(msg){
 const errMsg=x=>x&&x.code==='permission-denied'?'No tienes permiso para hacer esto. Cierra sesión y vuelve a entrar.':x&&x.code==='resource-exhausted'?'La app llegó a su límite de datos.':'No se pudo guardar. Intenta de nuevo.';
 
 /* navegación y hojas */
-const go=v=>{for(const s of ['vHome','vReq','vMe'])$(s).hidden=s!==v;document.querySelectorAll('.nav [data-tab]').forEach(b=>b.toggleAttribute('aria-current',b.dataset.tab===v));$('screen').scrollTop=0;render()};
+const go=v=>{for(const s of ['vHome','vReq','vCom','vMe'])$(s).hidden=s!==v;document.querySelectorAll('.nav [data-tab]').forEach(b=>b.toggleAttribute('aria-current',b.dataset.tab===v));$('screen').scrollTop=0;render()};
 document.querySelectorAll('.nav [data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav [data-tab]').forEach(x=>x.removeAttribute('aria-current'));b.setAttribute('aria-current','page');go(b.dataset.tab)});
 const openSh=k=>{shCur=k;document.querySelectorAll('[data-sh]').forEach(d=>d.hidden=d.dataset.sh!==k);$('ov').classList.add('on');$('ov').querySelector('.sh').scrollTop=0};
 const closeSh=()=>$('ov').classList.remove('on');
@@ -413,7 +426,7 @@ function render(){
   const myR=pes.filter(p=>p._uid===me);
   $('meReq').innerHTML=myR.length?myR.map(rcard).join(''):'<div class="empty" style="padding:18px">No tienes pedidos publicados.</div>';
   if($('ov').classList.contains('on')&&!$('det').hidden&&detId)drawDet();
-  renderSafe();if(shOn('trab'))drawTrab();
+  renderSafe();renderFeed();if(shOn('trab'))drawTrab();
 }
 function pcard(o){
   const c=CAT[(o.servicios||[])[0]?.cat]||CATS[0],ph=(o.fotos||[]).filter(okImg)[0],av=avg(o._id),mp=minP(o);
@@ -500,6 +513,7 @@ $('oPh').onclick=e=>{const i=e.target.dataset.i;if(i!=null){fotos.splice(+i,1);d
 const shrink=file=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.6))};im.onerror=no;im.src=u});
 $('oFile').onchange=async e=>{for(const fl of [...e.target.files].slice(0,3-fotos.length)){try{fotos.push(await shrink(fl))}catch(x){$('oErr').textContent='Una foto no se pudo leer.'}}e.target.value='';drawPh()};
 function openOffer(){
+  if(banGate())return;
   const o=ofs.find(x=>x._id===me)||{};
   if(!me){openLogin('Inicia sesión para crear tu perfil.');return}
   $('oErr').textContent='';
@@ -530,6 +544,7 @@ $('oDel').onclick=async()=>{if(!db||!me)return;$('oDel').textContent='Borrando�
 const fillQ=sel=>{const r=$('qReg').value;$('qCom').innerHTML=opts(r?REG[r]:[],'Elige');$('qCom').value=sel||''};
 $('qReg').onchange=()=>fillQ();
 function openReq(){
+  if(banGate())return;
   const mine=ofs.find(x=>x._id===me)||{},last=pes.find(p=>p._uid===me)||{};
   if(!me){openLogin('Inicia sesión para publicar un pedido.');return}
   $('qErr').textContent='';
@@ -592,7 +607,7 @@ $('cForm').onsubmit=e=>{
   if(B.free)return pick(t,t);
   bub(t,'me');bub('Para esta parte toca una de las opciones de abajo.','bot');
 };
-const openBot=(pre,next)=>{if(!me){openLogin('Inicia sesión para pedir una hora con Fixy.');return}
+const openBot=(pre,next)=>{if(!me){openLogin('Inicia sesión para pedir una hora con Fixy.');return}if(banGate())return;
   msgs.innerHTML='';B.d={...pre};if(!B.d.nom){const u=fa.currentUser;B.d.nom=(ofs.find(o=>o._id===me)||{}).nombre||(u&&u.displayName)||''}
   $('chat').classList.add('on');$('chips').innerHTML='';
   bub('¡Hola! Soy Fixy y te ayudo a pedir una hora con un vecino de tu comuna.','bot');
@@ -731,6 +746,11 @@ function recalc(){
   revs={};myRev={};
   for(const d of revRaw)for(const k in d.r){const v=d.r[k];if(!v||!(v.e>=1&&v.e<=5)||k===d.id)continue;if(d.id===me)myRev[k]=v;if(done.has(d.id+'>'+k))(revs[k]=revs[k]||[]).push({e:Math.round(v.e),t:String(v.t||''),f:v.f,by:d.id})}
 }
+function solCard(j){const c=CAT[j.cat]||CATS[0];
+  return `<div class="rq"><div class="top"><span class="th" style="background:${c.b};display:grid;place-items:center">${ico(c)}</span><div style="display:grid;gap:2px"><b>${esc(c.n)} · ${esc(j.nomCli||'Vecino')}</b><span class="meta">${j.cuando?'🗓 '+esc(j.cuando):''}${j.sector?' · '+esc(j.sector):''}</span></div></div>
+  ${j.detalle?`<div style="font-size:14px;color:var(--mut)">${esc(j.detalle)}</div>`:''}
+  <div class="rowb"><button class="btn" style="flex:1" data-act="qacc" data-key="${esc(j.key)}">Confirmar</button><button class="btn alt" style="flex:1" data-act="qrech" data-key="${esc(j.key)}">Rechazar</button></div>
+  <button class="lnk" data-act="trab" data-key="${esc(j.key)}" style="justify-self:start">Ver detalle</button></div>`}
 function jobCard(j){const p=j.prov===me,c=CAT[j.cat]||CATS[0],[l,k]=stOf(j,p);
   return `<button class="opt" data-act="trab" data-key="${esc(j.key)}"><span class="th" style="background:${c.b}">${ico(c)}</span><span style="display:grid;gap:4px"><b>${esc(c.n)} · ${p?'para '+esc(j.nomCli||'Vecino'):'con '+esc(nomOf(j.prov))}</b><span class="meta">${j.cuando?'🗓 '+esc(j.cuando):''}${j.pago==='bolsa'?' · Bolsa '+esc(clp(+j.monto)):''}</span><span><span class="stt ${k}">${esc(l)}</span></span></span></button>`}
 function renderSafe(){
@@ -753,7 +773,10 @@ function renderSafe(){
    nRev=new Set(J.filter(j=>j._cli===me&&j.estado!=='cancelado'&&(j.pe==='terminado'||j.estado==='confirmado')&&!myRev[j.prov]).map(j=>j.prov)).size,nAll=nNew+nRem+nRev;
   const tabMe=document.querySelector('.nav [data-tab=vReq]');if(tabMe){if(nAll)tabMe.setAttribute('data-n',nAll>9?'9+':String(nAll));else tabMe.removeAttribute('data-n')}
   $('alertJ').hidden=!nAll;$('alertJ').textContent=!nAll?'':(nNew?`🔔 Tienes ${nNew} solicitud${nNew>1?'es':''} nueva${nNew>1?'s':''}. `:'')+(nRem?'⏰ Recuerda marcar como hecho tu trabajo cuando ya lo tengas listo. ':'')+(nRev?`⭐ ${nRev>1?nRev+' servicios terminados':'Un servicio terminado'}: deja tu reseña. `:'')+'Toca para ver →';
-  $('meTrab').innerHTML=!ok?'<div class="empty" style="padding:18px">Entra a tu cuenta para ver tus solicitudes.</div>':J.length?J.slice(0,30).map(jobCard).join(''):'<div class="empty" style="padding:18px">Cuando solicites o recibas un servicio, aparece aquí con su chat.</div>';
+  const Jn=J.filter(j=>j.prov===me&&j.estado==='activo'&&!j.pe),Jup=J.filter(j=>up(j)&&!Jn.includes(j)),Jh=J.filter(j=>!up(j));
+  $('secSol').hidden=!Jn.length;$('meSol').innerHTML=Jn.map(solCard).join('');
+  $('meTrab').innerHTML=!ok?'<div class="empty" style="padding:18px">Entra a tu cuenta para ver tus solicitudes.</div>':Jup.length?Jup.slice(0,30).map(jobCard).join(''):'<div class="empty" style="padding:18px">No tienes servicios próximos. Cuando pidas o aceptes una hora, aparece aquí con su chat.</div>';
+  $('secHist').hidden=!ok||!Jh.length;$('histN').textContent=Jh.length;$('meHist').innerHTML=Jh.slice(0,40).map(jobCard).join('');
   $('meSeg').innerHTML=!ok?'':`<div class="sbox">${blk.length?`<b style="font-size:14px">Bloqueados</b>${blk.map(u=>`<div class="res"><span>${esc(nomOf(u))}</span><button class="lnk" data-act="unblk" data-id="${esc(u)}">Desbloquear</button></div>`).join('')}`:'<span style="color:var(--mut);font-size:14px">No has bloqueado a nadie.</span>'}
    <button class="btn alt full" data-act="legal">Términos y privacidad</button><button class="lnk" data-act="delacc">Eliminar mi cuenta y mis datos</button></div>`;
   $('secAdm').hidden=!(ok&&owner);
@@ -776,6 +799,7 @@ function renderAdm(){
 }
 /* solicitar servicio */
 function openSol(pid,pre){
+  if(banGate())return;
   pre=pre||{};const o=ofs.find(x=>x._id===pid);if(!o)return;
   if(!me){openLogin('Inicia sesión para solicitar servicios.');return}
   const sv=(o.servicios||[]).filter(s=>CAT[s.cat]),M=money(),last=myJobs()[0]||{},cat=pre.cat&&sv.some(s=>s.cat===pre.cat)?pre.cat:(sv[0]||{}).cat;
@@ -807,6 +831,66 @@ $('shSol').addEventListener('submit',async e=>{
   $('sOk').disabled=true;
   try{await saveMyJobs([j,...mine]);openTrab(me+'~'+j.id)}catch(x){err.textContent=errMsg(x);$('sOk').disabled=false}
 });
+/* ===== comunidad: feed público, filtro de insultos y suspensiones ===== */
+let feed=[],myBan=null,feedTipo='',feedOpen=new Set(),lastPost=0;
+const FT={c:{n:'💬 Comentario',b:'#e7f0ff'},n:{n:'🙋 Necesito',b:'#fff4c2'},r:{n:'⭐ Recomiendo',b:'#d6f5e4'}};
+const BADW=['conchetumare','conchetumadre','conchatumare','conchesumare','conchasumare','ctm','csm','culiao','culiado','culiaos','culia','qliao','qlia','qlo','ql','hdp','puta','puto','putas','putos','maricon','maricones','maraco','maracos','mierda','chucha','aweonao','aweonado','ahueonao','ahuevonado','imbecil','imbeciles','idiota','idiotas','estupido','estupida','pendejo','pendeja','cabron','cabrones','pelotudo','boludo','mongolico','gilipollas','chupala','chupalo','sacowea','tarado','tarada'];
+const BADC=['conchetumare','conchetumadre','conchatumare','hijodeputa','hijosdeputa','sacodewea','tontoweon','weonculiao','chupalapico','metetelo'];
+const leet=x=>norm(x).replace(/[0]/g,'o').replace(/[1!|]/g,'i').replace(/3/g,'e').replace(/[4@]/g,'a').replace(/[5$]/g,'s').replace(/7/g,'t');
+const lrx=w=>new RegExp('^'+[...w].map(ch=>ch+'+').join('')+'$');
+const BADR=BADW.map(lrx),BADCR=BADC.map(w=>new RegExp([...w].map(ch=>ch+'+').join('')));
+function isBad(t){const tk=leet(t).split(/[^a-zñ]+/).filter(Boolean),all=tk.join('');return tk.some(x=>BADR.some(r=>r.test(x)))||BADCR.some(r=>r.test(all))}
+const tsMs=x=>x&&typeof x.toMillis==='function'?x.toMillis():(+x||0);
+const isBanned=()=>!!myBan&&(myBan.eliminado===true||tsMs(myBan.hasta)>Date.now());
+const banTxt=()=>myBan&&myBan.eliminado?'Tu cuenta fue eliminada de Fixa por usar insultos varias veces.':`Tu cuenta está suspendida hasta el ${new Date(tsMs((myBan||{}).hasta)).toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'})} por usar insultos. Durante la suspensión no puedes publicar, pedir ni ofrecer servicios.`;
+function showBan(){$('shBan').innerHTML=`<h2>${myBan&&myBan.eliminado?'Cuenta eliminada':'Cuenta suspendida'}</h2><p style="color:var(--mut)">${esc(banTxt())}</p><button class="btn full" data-act="close">Entendido</button>`;openSh('ban')}
+const banGate=()=>{if(isBanned()){showBan();return true}return false};
+async function strike(){
+  const n=(+(myBan||{}).strikes||0)+1,d={strikes:n,hasta:firebase.firestore.Timestamp.fromMillis(Date.now()+7*864e5),eliminado:n>=3,f:today()};
+  try{await db.doc('sanciones/'+me).set(d)}catch(x){}
+  myBan=d;if(n>=3){try{await db.doc('ofertas/'+me).delete()}catch(x){}}
+  render();showBan();
+}
+const myName=()=>(ofs.find(o=>o._id===me)||{}).nombre||(fa.currentUser&&fa.currentUser.displayName)||'Vecino';
+async function postFeed(texto,tipo,parent){
+  if(!db||!me){openLogin('Inicia sesión para participar en la comunidad.');return false}
+  if(banGate())return false;
+  texto=String(texto||'').trim();if(texto.length<3)return 'Escribe un poco más.';
+  if(isBad(texto)){await strike();return false}
+  if(Date.now()-lastPost<15000)return 'Espera unos segundos antes de publicar de nuevo.';
+  const mo=ofs.find(o=>o._id===me)||{},doc={uid:me,nombre:myName().slice(0,40),comuna:f.com||mo.comuna||'',region:f.reg||mo.region||'',tipo:FT[tipo]?tipo:'c',texto:texto.slice(0,400),parent:parent||'',f:today()};
+  try{await db.collection('feed').doc(nid()).set(doc);lastPost=Date.now();return true}catch(x){return errMsg(x)}
+}
+function renderFeed(){
+  if(!$('feedList'))return;
+  const box=$('feedBox');
+  if(!me)box.innerHTML=`<div class="sbox"><b>Únete a la conversación</b><span style="color:var(--mut);font-size:14px">Entra a tu cuenta para publicar y responder.</span><button class="btn full" data-act="login">Entrar o crear cuenta</button></div>`;
+  else if(isBanned())box.innerHTML=`<div class="sbox"><b>${myBan.eliminado?'Cuenta eliminada':'Cuenta suspendida'}</b><span style="color:var(--mut);font-size:14px">${esc(banTxt())}</span></div>`;
+  else if(!$('fFeed'))box.innerHTML=`<form id="fFeed" class="rq"><div style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(FT).map(([k,v],i)=>`<label style="display:flex;gap:4px;align-items:center;font-size:13px;font-weight:700"><input type="radio" name="fTipo" value="${k}"${i?'':' checked'}>${v.n}</label>`).join('')}</div><textarea id="fTxt" rows="3" maxlength="400" placeholder="¿Qué necesitas o qué quieres contarle a tus vecinos?"></textarea><p class="err" id="fErr"></p><button class="btn full" id="fOk">Publicar</button></form>`;
+  $('feedTabs').innerHTML=[['','Todo'],...Object.entries(FT).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button class="ftab" data-act="ftab" data-k="${k}" aria-pressed="${feedTipo===k}">${esc(n)}</button>`).join('');
+  const reps={};for(const x of feed)if(x.parent)(reps[x.parent]=reps[x.parent]||[]).push(x);
+  const posts=feed.filter(x=>!x.parent&&(!feedTipo||x.tipo===feedTipo)&&!blk.includes(x.uid)).sort((a,b)=>String(b.f).localeCompare(String(a.f))).slice(0,100);
+  $('feedList').innerHTML=posts.length?posts.map(p=>{const r=(reps[p._id]||[]).filter(x=>!blk.includes(x.uid)).sort((a,b)=>String(a.f).localeCompare(String(b.f))),op=feedOpen.has(p._id),t=FT[p.tipo]||FT.c;
+    return `<div class="rq post"><div class="meta" style="font-size:13px"><b style="color:var(--ink)">${esc(p.nombre||'Vecino')}</b>${p.comuna?' · '+esc(p.comuna):''} · ${esc(fdate(p.f))}</div>
+    <div><span class="tg" style="background:${t.b}">${esc(t.n)}</span></div><div style="font-size:15px;white-space:pre-wrap">${esc(p.texto)}</div>
+    ${op?r.map(x=>`<div class="rp"><b>${esc(x.nombre||'Vecino')}</b> <small style="color:var(--mut)">${esc(fdate(x.f))}</small><div>${esc(x.texto)}</div>${x.uid===me||owner?`<button class="lnk" data-act="fdel" data-id="${esc(x._id)}" style="min-height:0;padding:0;font-size:12px">Eliminar</button>`:''}</div>`).join('')+(me&&!isBanned()?`<form class="fRep2" data-id="${esc(p._id)}" style="display:flex;gap:6px"><input name="t" maxlength="300" placeholder="Responder…" autocomplete="off" style="flex:1;width:auto"><button class="btn">Enviar</button></form><p class="err" data-err="${esc(p._id)}"></p>`:''):''}
+    <div class="rowb" style="gap:14px;flex-wrap:wrap"><button class="lnk" data-act="fopen" data-id="${esc(p._id)}">${op?'Ocultar respuestas':'💬 Responder'+(r.length?' ('+r.length+')':'')}</button>
+    ${p.uid===me||owner?`<button class="lnk" data-act="fdel" data-id="${esc(p._id)}">Eliminar</button>`:''}
+    ${me&&p.uid!==me?`<button class="lnk" data-act="rep" data-t="publicación" data-id="${esc(p.uid)}" data-nom="${esc(p.nombre||'')}">Reportar</button>`:''}
+    ${owner&&p.uid!==me?`<button class="lnk" data-act="fban" data-id="${esc(p.uid)}">Suspender 7 días</button>`:''}</div></div>`}).join('')
+   :'<div class="empty" style="padding:18px"><b>Todavía no hay publicaciones</b>Sé el primero en escribirle a tus vecinos.</div>';
+}
+$('feedBox').addEventListener('submit',async e=>{e.preventDefault();const t=$('fTxt'),err=$('fErr');err.textContent='';$('fOk').disabled=true;
+  const r=await postFeed(t.value,(document.querySelector('input[name=fTipo]:checked')||{}).value);
+  $('fOk').disabled=false;if(r===true){t.value='';feedTipo='';renderFeed()}else if(typeof r==='string')err.textContent=r});
+$('feedList').addEventListener('submit',async e=>{const fm=e.target.closest('.fRep2');if(!fm)return;e.preventDefault();const id=fm.dataset.id,inp=fm.elements.t,b=fm.querySelector('button');b.disabled=true;
+  const r=await postFeed(inp.value,'c',id);b.disabled=false;if(r===true)inp.value='';else if(typeof r==='string'){const p=document.querySelector(`[data-err="${CSS.escape(id)}"]`);if(p)p.textContent=r}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='ftab'){feedTipo=b.dataset.k;renderFeed()}
+  if(a==='fopen'){const id=b.dataset.id;feedOpen.has(id)?feedOpen.delete(id):feedOpen.add(id);renderFeed()}
+  if(a==='fdel'&&db){b.textContent='Eliminando…';try{await db.doc('feed/'+b.dataset.id).delete()}catch(x){b.textContent='No se pudo'}}
+  if(a==='fban'&&db&&owner){const u=b.dataset.id;b.textContent='Suspendiendo…';try{const s0=await db.doc('sanciones/'+u).get(),n=(+((dat(s0)||{}).strikes)||0)+1;await db.doc('sanciones/'+u).set({strikes:n,hasta:firebase.firestore.Timestamp.fromMillis(Date.now()+7*864e5),eliminado:n>=3,f:today(),por:'admin'});b.textContent='Suspendido ('+n+'/3)'}catch(x){b.textContent='No se pudo'}}
+});
 /* servicio: estado, chat y acciones */
 const recLink=(j,o)=>'https://wa.me/?text='+encodeURIComponent(`Te recomiendo a ${o?o.nombre:'este vecino'} para ${((CAT[j.cat]||{}).n||'servicios del hogar').toLowerCase()}${o&&o.comuna?' en '+o.comuna:''}. Me hizo un muy buen trabajo. Lo encuentras en Fixa: https://fixaapp.cl`);
 const openRev=id=>{revOk=null;detId=id;rVal=myRev[id]?.e||0;rTxtDraft=null;openSh('det');drawDet();setTimeout(()=>{const f=$('fRev');if(f)f.scrollIntoView({behavior:'smooth',block:'center'})},120)};
@@ -820,7 +904,7 @@ function drawTrab(){
   const ch=chats[j.key]||{},ms=(Array.isArray(ch.msgs)?ch.msgs:[]).slice().sort((a,b)=>String(a.f).localeCompare(String(b.f))),mw=P?'p':'c';
   const btn=(a,t,cls)=>`<button class="btn ${cls||''}" style="flex:1" data-act="${a}">${t}</button>`;
   let act='';
-  if(P&&open&&!j.pe)act=btn('tacc','Aceptar')+btn('trech','Rechazar','alt');
+  if(P&&open&&!j.pe)act=btn('tacc','Confirmar')+btn('trech','Rechazar','alt');
   if(P&&open&&j.pe==='aceptado')act=btn('tterm','✅ Hecho');
   if(!P&&open&&j.pe!=='terminado')act=btn('tcanc','Cancelar solicitud','alt');
   const mr=myRev[j.prov],nomP=o?o.nombre:nomOf(j.prov),fin=j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado');
@@ -980,6 +1064,7 @@ document.addEventListener('click',async e=>{
   else if(a==='eleg'){const p=pes.find(x=>x._uid===me&&x.id===b.dataset.id);if(p)openSol(b.dataset.u,{cat:p.cat,det:p.detalle,when:p.cuando,ped:p.id})}
   else if(a==='blk'){try{await setBlk([...new Set([...blk,b.dataset.id])]);closeSh()}catch(x){}}
   else if(a==='unblk'){try{await setBlk(blk.filter(u=>u!==b.dataset.id))}catch(x){}}
+  else if(a==='qacc'||a==='qrech'){const j=jobs().find(x=>x.key===b.dataset.key);if(!j||j.prov!==me)return;b.disabled=true;b.textContent=a==='qacc'?'Confirmando…':'Rechazando…';try{await setProv(j.key,{e:a==='qacc'?'aceptado':'rechazado'});if(a==='qacc')await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,tel:(myPriv||{}).telefono||''},{merge:true})}catch(x){b.disabled=false;b.textContent='No se pudo'}}
   else if(a==='tacc'||a==='trech'||a==='tterm'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;b.disabled=true;try{await setProv(j.key,{e:a==='tacc'?'aceptado':a==='trech'?'rechazado':'terminado'});if(a==='tacc')await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,tel:(myPriv||{}).telefono||''},{merge:true})}catch(x){b.disabled=false}}
   else if(a==='tcanc'||a==='tconf'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;b.disabled=true;try{await setCli(j.id,{estado:a==='tcanc'?'cancelado':'confirmado',...(a==='tconf'?{hecho:today()}:{})});if(a==='tconf'){done.add(me+'>'+j.prov);openRev(j.prov)}}catch(x){b.disabled=false}}
   else if(a==='calif'){openRev(b.dataset.id)}
@@ -1020,6 +1105,8 @@ render();
   db.collection('trabajos').limit(1000).onSnapshot(s=>{tbRaw=s.docs.flatMap(d=>(d.data().items||[]).filter(j=>j&&typeof j==='object'&&j.id&&j.prov&&j.prov!==d.id).map(j=>({...j,_cli:d.id})));recalc();render()},lerr);
   db.collection('resp').limit(1000).onSnapshot(s=>{rsp={};for(const d of s.docs)rsp[d.id]=d.data()||{};recalc();render()},lerr);
   db.doc('admin/estado').onSnapshot(d=>{adm=dat(d)||{};render()},()=>{});
+  db.collection('feed').limit(800).onSnapshot(s=>{feed=s.docs.map(d=>({...d.data(),_id:d.id}));renderFeed()},()=>{});
+  if(me)db.doc('sanciones/'+me).onSnapshot(d=>{myBan=dat(d);render()},()=>{});
   if(me){db.doc('verif/'+me).onSnapshot(d=>{myVer=dat(d);render()},()=>{});db.doc('bolsa/'+me).onSnapshot(d=>{myBol=dat(d);render()},()=>{});db.doc('prefs/'+me).onSnapshot(d=>{blk=(dat(d)||{}).blk||[];render()},()=>{});
     db.doc('privado/'+me).onSnapshot(d=>{myPriv=dat(d);render()},()=>{});
     for(const f of ['cli','prov'])db.collection('chats').where(f,'==',me).onSnapshot(s=>{for(const k in chats)if(chats[k][f]===me)delete chats[k];for(const d of s.docs)chats[d.id]=d.data();render()},()=>{})}

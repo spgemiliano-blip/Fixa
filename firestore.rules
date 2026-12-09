@@ -7,6 +7,12 @@ service cloud.firestore {
     function isAdmin() {
       return signed() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    // Suspendido por insultos (7 días) o eliminado (3 suspensiones)
+    function banned() {
+      return signed() && exists(/databases/$(database)/documents/sanciones/$(request.auth.uid))
+        && (get(/databases/$(database)/documents/sanciones/$(request.auth.uid)).data.eliminado == true
+            || get(/databases/$(database)/documents/sanciones/$(request.auth.uid)).data.hasta > request.time);
+    }
 
     // Perfiles de vecinos que ofrecen servicios: los ve todo el mundo
     match /ofertas/{uid} {
@@ -35,7 +41,7 @@ service cloud.firestore {
     // Solicitudes de servicio (horas pedidas) y respuestas del vecino
     match /trabajos/{uid} {
       allow read: if signed();
-      allow write: if isMe(uid);
+      allow write: if isMe(uid) && !banned();
     }
     match /resp/{uid} {
       allow read: if signed();
@@ -52,6 +58,26 @@ service cloud.firestore {
         && (resource.data.cli == request.auth.uid || resource.data.prov == request.auth.uid)
         && request.resource.data.cli == resource.data.cli
         && request.resource.data.prov == resource.data.prov;
+    }
+
+    // Comunidad: feed público. Sin insultos y sin usuarios suspendidos.
+    match /feed/{id} {
+      allow read: if true;
+      allow create: if signed()
+        && request.resource.data.uid == request.auth.uid
+        && !banned()
+        && request.resource.data.texto is string
+        && request.resource.data.texto.size() <= 400
+        && !request.resource.data.texto.lower().matches('.*(conchetumare|conchetumadre|culiao|culiado|hijo de puta|maricon|qliao).*');
+      allow delete: if signed() && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+
+    // Suspensiones: el usuario solo puede sumarse sanciones; el admin puede todo
+    match /sanciones/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow create: if isAdmin() || (isMe(uid) && request.resource.data.strikes == 1);
+      allow update: if isAdmin() || (isMe(uid) && request.resource.data.strikes == resource.data.strikes + 1);
+      allow delete: if isAdmin();
     }
 
     // Datos privados de cada usuario
