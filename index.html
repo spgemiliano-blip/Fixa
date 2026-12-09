@@ -406,7 +406,7 @@ function render(){
   $('rTitle').textContent='En '+where;$('rCount').textContent=rq.length+(rq.length===1?' pedido':' pedidos');
   $('rList').innerHTML=rq.length?rq.map(rcard).join(''):`<div class="empty"><b>Sin pedidos por ahora</b>No hay pedidos en ${esc(where)}. ¿Necesitas algo? Publica el tuyo.</div>`;
   const mine=ofs.find(o=>o._id===me),av=mine&&avg(me);
-  $('meBox').innerHTML=!me?'':mine?`${pcard(mine)}<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div class="rq"><small style="color:var(--mut)">Calificación</small><b style="font-size:22px">${av?av.a.toFixed(1)+' ★':'—'}</b></div><div class="rq"><small style="color:var(--mut)">Reseñas</small><b style="font-size:22px">${av?av.n:0}</b></div></div><button class="btn alt full" style="margin-top:10px" data-act="offer">Editar mi perfil</button>`:`<div class="empty"><b>¿Haces trabajos en casas?</b>Crea tu perfil gratis con fotos, precios y comunas.<br><br><button class="btn" data-act="offer">Crear mi perfil</button></div>`;
+  $('meBox').innerHTML=!me?'':mine?`${pcard(mine)}<button class="btn alt full" style="margin-top:10px" data-act="hor">🕒 Mis horarios: ${esc(mine.horario?hTxt(mine.horario):'sin definir, toca para configurar')}</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div class="rq"><small style="color:var(--mut)">Calificación</small><b style="font-size:22px">${av?av.a.toFixed(1)+' ★':'—'}</b></div><div class="rq"><small style="color:var(--mut)">Reseñas</small><b style="font-size:22px">${av?av.n:0}</b></div></div><button class="btn alt full" style="margin-top:10px" data-act="offer">Editar mi perfil</button>`:`<div class="empty"><b>¿Haces trabajos en casas?</b>Crea tu perfil gratis con fotos, precios y comunas.<br><br><button class="btn" data-act="offer">Crear mi perfil</button></div>`;
   $('mePlan').innerHTML=mine?planBox(mine):'<div class="empty" style="padding:18px">Crea tu perfil para ver los planes Pro y Destacado.</div>';
   if($('ov').classList.contains('on')&&!$('plan').hidden)drawPlan();
   renderRes();
@@ -447,24 +447,27 @@ function drawDet(){
   ${o.disponibilidad?`<h3 style="font-size:15px;margin:16px 0 4px">Disponibilidad</h3><div style="font-size:14px">${esc(o.disponibilidad)}</div>`:''}
   ${cov.length?`<h3 style="font-size:15px;margin:16px 0 4px">También atiende en</h3><div style="font-size:14px;color:var(--mut)">${esc(cov.join(', '))}</div>`:''}
   <h3 style="font-size:15px;margin:18px 0 8px">Reseñas</h3><div class="list" style="gap:8px">${l.length?l.map(r=>`<div class="rv"><span class="st">${'★'.repeat(r.e)}<i style="color:var(--line)">${'★'.repeat(5-r.e)}</i></span> <small style="color:var(--mut)">${r.by===me?'Tu reseña · ':''}${esc(fdate(r.f))}</small>${r.t?`<div>${esc(r.t)}</div>`:''}</div>`).join(''):'<div class="rv" style="color:var(--mut)">Todavía no tiene reseñas.</div>'}</div>
-  ${can?`<form id="fRev" style="margin-top:14px"><b style="font-size:13px">${myRev[o._id]?'Edita tu calificación':'¿Te hizo un trabajo? Califícalo'}</b><div class="stars" role="radiogroup" aria-label="Estrellas">${[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="${n===rVal}" aria-label="${n} de 5: ${STARL[n]}" data-n="${n}" class="${n<=rVal?'on':''}">★</button>`).join('')}</div><div style="font-size:13px;color:var(--mut);margin:-2px 0 8px">${rVal?`<b style="color:var(--ink)">${rVal} de 5 · ${STARL[rVal]}</b>`:'1 estrella = pésimo · 5 estrellas = servicio perfecto'}</div><textarea id="rTxt" rows="2" maxlength="300" placeholder="¿Cómo fue el trabajo?"></textarea><p class="err" id="rErr"></p><button class="btn full" id="rOk">${revOk===o._id?'¡Gracias por tu reseña! Guardar cambios':'Guardar reseña'}</button></form>
+  ${can?`<form id="fRev" style="margin-top:14px"><b style="font-size:13px">${myRev[o._id]?'Edita tu calificación':'¿Te hizo un trabajo? Califícalo'}</b><div class="stars" role="radiogroup" aria-label="Estrellas">${[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="${n===rVal}" aria-label="${n} de 5: ${STARL[n]}" data-n="${n}" class="${n<=rVal?'on':''}">★</button>`).join('')}</div><div style="font-size:13px;color:var(--mut);margin:-2px 0 8px">${rVal?`<b style="color:var(--ink)">${rVal} de 5 · ${STARL[rVal]}</b>`:'1 estrella = pésimo · 5 estrellas = servicio perfecto'}</div>${rVal>=4?`<textarea id="rTxt" rows="2" maxlength="250" placeholder="Cuenta qué te gustó (máximo 30 palabras)"></textarea><div id="rCnt" style="font-size:12px;color:var(--mut);text-align:right"></div>`:''}<p class="err" id="rErr"></p><button class="btn full" id="rOk">${revOk===o._id?'¡Gracias por tu reseña! Guardar cambios':'Guardar reseña'}</button></form>
   ${myRev[o._id]&&myRev[o._id].e>=4?`<a class="btn alt full" style="margin-top:8px" href="${esc(recLink(jobs().find(x=>x._cli===me&&x.prov===o._id&&x.estado==='confirmado')||{cat:(o.servicios||[])[0]?.cat},o))}" target="_blank" rel="noopener">📣 Recomendar a ${esc(o.nombre)}</a>`:''}`:''}
   ${!can&&o._id!==me&&!o.ejemplo?'<div class="note" style="margin:12px 0 0">Podrás calificar cuando completes un servicio con este vecino en la app.</div>':''}
   ${owner&&!o.ejemplo?`<div class="rq" style="margin-top:14px"><b style="font-size:13px">Administrador: planes pagados</b><small style="color:var(--mut)">Úsalo cuando el vecino te pague por transferencia.</small><div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(PLANES).map(([k,p])=>`<button class="btn alt" data-act="adm" data-id="${esc(o._id)}" data-k="${k}">${isOn(o,k)?'Quitar '+esc(p.n):'+'+p.dias+' días '+esc(p.n)}</button>`).join('')}</div></div>`:''}
   ${owner&&o._id!==me?`<button class="lnk" data-act="del" data-id="${esc(o._id)}" style="display:block;margin:10px auto 0">Quitar este perfil (administrador)</button>`:''}
   ${o._id!==me&&!o.ejemplo&&me?`<div class="rowb" style="justify-content:center;margin-top:10px"><button class="lnk" data-act="rep" data-t="perfil" data-id="${esc(o._id)}" data-nom="${esc(o.nombre)}">Reportar perfil</button><button class="lnk" data-act="blk" data-id="${esc(o._id)}">Bloquear</button></div>`:''}`;
-  const t=$('rTxt');if(t)t.value=rTxtDraft??(myRev[o._id]?.t||'');
+  const t=$('rTxt');if(t){t.value=rTxtDraft??(myRev[o._id]?.t||'');rCount()}
 }
 let rTxtDraft=null,revOk=null;
+const wcount=x=>(String(x||'').trim().match(/\S+/g)||[]).length;
+function rCount(){const t=$('rTxt'),c=$('rCnt');if(!t||!c)return;const n=wcount(t.value);c.textContent=n+'/30 palabras';c.style.color=n>30?'#e5484d':''}
 const STARL=['','Pésimo','Malo','Regular','Bueno','Perfecto'];
-$('det').addEventListener('input',e=>{if(e.target.id==='rTxt')rTxtDraft=e.target.value});
+$('det').addEventListener('input',e=>{if(e.target.id==='rTxt'){rTxtDraft=e.target.value;rCount()}});
 $('det').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){rVal=+b.dataset.n;drawDet()}});
 $('det').addEventListener('submit',async e=>{
   e.preventDefault();if(!rVal){$('rErr').textContent='Elige de 1 a 5 estrellas.';return}
   if(!db||!me){$('rErr').textContent='Inicia sesión para calificar.';return}
   if(!done.has(me+'>'+detId)){$('rErr').textContent='Solo puedes calificar después de un servicio completado.';return}
+  const txt=rVal>=4?(($('rTxt')||{}).value||'').trim():'';if(wcount(txt)>30){$('rErr').textContent='El comentario puede tener máximo 30 palabras.';return}
   $('rOk').disabled=true;
-  try{await db.doc('resenas/'+me).set({r:{...myRev,[detId]:{e:rVal,t:($('rTxt').value||'').trim(),f:today()}}});rTxtDraft=null;revOk=detId;drawDet()}catch(x){$('rErr').textContent=errMsg(x);$('rOk').disabled=false}
+  try{await db.doc('resenas/'+me).set({r:{...myRev,[detId]:{e:rVal,t:txt,f:today()}}});rTxtDraft=null;revOk=detId;drawDet()}catch(x){$('rErr').textContent=errMsg(x);$('rOk').disabled=false}
 });
 
 /* acciones */
@@ -546,6 +549,27 @@ $('fReq').onsubmit=async e=>{
   $('qOk').disabled=false;
 };
 
+/* horarios del trabajador */
+const DIAS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const H0={dias:[1,2,3,4,5,6],desde:'09:00',hasta:'18:00'};
+const hOf=o=>o&&o.horario&&Array.isArray(o.horario.dias)&&o.horario.dias.length&&o.horario.desde&&o.horario.hasta?o.horario:H0;
+const hm=x=>{const[a,b]=String(x).split(':').map(Number);return a*60+(b||0)};
+const pad2=n=>String(n).padStart(2,'0');
+const fmtDia=new Intl.DateTimeFormat('es-CL',{weekday:'short',day:'numeric',month:'short'});
+const hTxt=h=>`${h.dias.length===7?'todos los días':[...h.dias].sort((a,b)=>((a+6)%7)-((b+6)%7)).map(d=>DIAS[d]).join(', ')}, de ${h.desde} a ${h.hasta}`;
+function freeHours(o,f){
+  if(!o)return[];const h=hOf(o),busy=new Set(jobs().filter(j=>j.prov===o._id&&j.fecha===f&&j.estado==='activo'&&j.pe!=='rechazado').map(j=>j.hora));
+  const now=new Date(),out=[];
+  for(let m=hm(h.desde);m+60<=hm(h.hasta);m+=60){const t=pad2(Math.floor(m/60))+':'+pad2(m%60);if(busy.has(t))continue;if(f===ymd(now)&&m<=now.getHours()*60+now.getMinutes()+60)continue;out.push(t)}
+  return out;
+}
+function freeDays(o,n){
+  const h=hOf(o),out=[];
+  for(let i=0;i<28&&out.length<n;i++){const d=new Date();d.setDate(d.getDate()+i);if(!h.dias.includes(d.getDay())||!freeHours(o,ymd(d)).length)continue;out.push({v:ymd(d),l:i===0?'Hoy':i===1?'Mañana':fmtDia.format(d).replace(/\./g,'')})}
+  return out;
+}
+const jEnd=j=>j&&j.fecha&&j.hora?new Date(j.fecha+'T'+j.hora+':00').getTime()+3600e3:0;
+const isPast=j=>!!jEnd(j)&&Date.now()>=jEnd(j);
 /* Fixy: asistente para tomar hora (crea solicitudes reales en trabajos) */
 const ALLC=Object.entries(REG).flatMap(([r,l])=>l.map(c=>({c,r})));
 const B={d:{},cb:null,opts:[],free:false};
@@ -599,13 +623,37 @@ function askProv(){
     o=>{B.d.prov={id:o._id,nombre:o.nombre,precio:pr(o)};askDay()});
 }
 function askDay(){
-  const fmt=new Intl.DateTimeFormat('es-CL',{weekday:'short',day:'numeric',month:'short'}),days=[];
-  for(let i=1;i<=6;i++){const d=new Date();d.setDate(d.getDate()+i);days.push({l:fmt.format(d).replace('.',''),v:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`})}
-  ask('¿Qué día te acomoda?',days,null,(v,l)=>{B.d.dia=v;B.d.diaL=l;askHour()});
+  const o=ofs.find(x=>x._id===B.d.prov.id),days=freeDays(o,6);
+  if(!days.length){bub(`${B.d.prov.nombre} no tiene horas libres en los próximos días.`,'bot');return ask('¿Qué hacemos?',[{l:'Elegir otro vecino',v:1},{l:'Cerrar',v:0}],null,v=>v?askProv():$('cX').click())}
+  ask(`${B.d.prov.nombre} atiende ${hTxt(hOf(o))}. ¿Qué día te acomoda?`,days,null,(v,l)=>{B.d.dia=v;B.d.diaL=l;askHour()});
 }
 function askHour(){
-  const all=['09:00','10:30','12:00','14:00','15:30','17:00'];
-  ask(`¿A qué hora te acomoda el ${B.d.diaL}? ${B.d.prov.nombre} te confirma si puede.`,all.map(x=>({l:x,v:x})),null,v=>{B.d.hora=v;B.d.nom?confirmBot():askName()});
+  const o=ofs.find(x=>x._id===B.d.prov.id),hs=freeHours(o,B.d.dia);
+  if(!hs.length){bub('Ese día ya no quedan horas libres.','bot');return askDay()}
+  ask(`Horas libres de ${B.d.prov.nombre} (${B.d.diaL}):`,hs.map(x=>({l:x,v:x})),null,v=>{B.d.hora=v;B.d.nom?confirmBot():askName()});
+}
+function openHorario(auto){
+  const o=ofs.find(x=>x._id===me);if(!o||!db)return;
+  msgs.innerHTML='';B.d={};$('chat').classList.add('on');$('chips').innerHTML='';
+  bub(`¡Hola ${o.nombre}! Soy Fixy 👋\nPara que los clientes te pidan horas reales y rápido, cuéntame tus horarios ideales.`+(o.horario?`\nAhora atiendes ${hTxt(o.horario)}.`:''),'bot');
+  const H={};
+  ask('¿Qué días trabajas?',[{l:'Lunes a viernes',v:[1,2,3,4,5]},{l:'Lunes a sábado',v:[1,2,3,4,5,6]},{l:'Todos los días',v:[0,1,2,3,4,5,6]},{l:'Solo fines de semana',v:[6,0]},{l:'Ahora no',v:null}],null,v=>{
+    if(!v){try{localStorage.setItem('fx-hor-skip',ymd(new Date()))}catch(e){}bub('Dale, te pregunto otro día. Puedes hacerlo cuando quieras desde Mi cuenta.','bot');return setTimeout(()=>$('cX').click(),1400)}
+    H.dias=v;
+    ask('¿Desde qué hora puedes empezar?',['07:00','08:00','09:00','10:00','11:00','14:00'].map(x=>({l:x,v:x})),null,v=>{H.desde=v;
+      ask('¿Hasta qué hora trabajas?',['12:00','13:00','15:00','17:00','18:00','19:00','20:00','21:00'].filter(x=>hm(x)>=hm(H.desde)+60).map(x=>({l:x,v:x})),null,async v=>{H.hasta=v;
+        const w=bub('Guardando…','bot typing');
+        try{await db.doc('ofertas/'+me).update({horario:H});w.remove();
+          bub(`¡Listo! Atiendes ${hTxt(H)}.\nLos clientes solo verán horas libres dentro de ese horario. Puedes cambiarlo en Mi cuenta → Mis horarios.`,'bot');
+          ask('¿Algo más?',[{l:'Cerrar',v:0}],null,()=>$('cX').click())}
+        catch(x){w.remove();bub(errMsg(x),'bot')}})})});
+}
+let horAsked=false;
+function maybeAskHor(){
+  if(horAsked||!me||!db)return;const o=ofs.find(x=>x._id===me);if(!o||o.ejemplo||o.horario)return;
+  let sk='';try{sk=localStorage.getItem('fx-hor-skip')||''}catch(e){}
+  if(sk===ymd(new Date())||$('chat').classList.contains('on')||$('ov').classList.contains('on'))return;
+  horAsked=true;setTimeout(()=>openHorario(true),900);
 }
 const askName=()=>ask('¿A nombre de quién dejo la hora?',[],'Tu nombre',t=>{B.d.nom=t.slice(0,40);confirmBot()});
 function confirmBot(){
@@ -621,7 +669,7 @@ async function sendBot(d){
   if(!db||!me){$('cX').click();openLogin('Inicia sesión para pedir una hora.');return}
   if(!d.prov||!d.prov.id){bub('No encontré a ese vecino. Intenta de nuevo.','bot');return openBot({nom:d.nom})}
   const mine=myJobs();if(mine.length>=50){bub('Tienes demasiados servicios guardados. Borra algunos terminados en Pedidos.','bot');return}
-  const j={id:nid(),prov:d.prov.id,cat:d.cat,cuando:`${d.diaL} a las ${d.hora}`,sector:d.com,detalle:'Hora pedida con Fixy',pago:'directo',monto:0,estado:'activo',creado:today(),nomCli:d.nom,msgs:[],ped:''};
+  const j={id:nid(),prov:d.prov.id,cat:d.cat,cuando:`${d.diaL} a las ${d.hora}`,fecha:d.dia,hora:d.hora,sector:d.com,detalle:'Hora pedida con Fixy',pago:'directo',monto:0,estado:'activo',creado:today(),nomCli:d.nom,msgs:[],ped:''};
   const w=bub('Enviando…','bot typing');
   try{await saveMyJobs([j,...mine]);w.remove()}catch(x){w.remove();bub(errMsg(x),'bot');return ask('¿Intento de nuevo?',[{l:'Sí',v:1},{l:'Cerrar',v:0}],null,v=>v?sendBot(d):$('cX').click())}
   bub(`¡Listo! Le envié tu solicitud a ${d.prov.nombre} para el ${d.diaL} a las ${d.hora}.\nCuando la acepte, coordinan por el chat. La ves en Pedidos → Mis servicios.`,'bot');
@@ -630,6 +678,7 @@ async function sendBot(d){
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   if(b.dataset.act==='gome'){document.querySelector('.nav [data-tab=vReq]').click();setTimeout(()=>{const t=$('meTrab');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})},80)}
+  if(b.dataset.act==='hor')openHorario(false);
   if(b.dataset.act==='bot')openBot({});
   if(b.dataset.act==='botp'){const o=ofs.find(x=>x._id===detId);if(!o)return;const s=(o.servicios||[])[0];closeSh();
     const go=cat=>{const sv=(o.servicios||[]).find(x=>x.cat===cat);openBot({cat,com:o.comuna,reg:o.region,prov:{id:o._id,nombre:o.nombre,precio:sv&&+sv.precio>0?+sv.precio:0}})};
@@ -661,7 +710,7 @@ const setAdm=patch=>db.doc('admin/estado').set({...adm,...patch});
 const setBlk=l=>db.doc('prefs/'+me).set({blk:l});
 const shrinkTo=(file,max,q)=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q))};im.onerror=no;im.src=u});
 function jobs(){return tbRaw.map(j=>{const k=j._cli+'~'+j.id,r=((rsp[j.prov]||{}).t||{})[k]||{};return{...j,key:k,pe:r.e||''}})}
-const stOf=(j,p)=>j.estado==='cancelado'?['Cancelado','bad']:j.estado==='confirmado'?['Completado','ok']:j.pe==='rechazado'?['Rechazado','bad']:j.pe==='terminado'?[p?'Espera confirmación del cliente':'Confirma que se hizo','wait']:j.pe==='aceptado'?['Aceptado','ok']:[p?'Nueva solicitud':'Esperando respuesta','wait'];
+const stOf=(j,p)=>j.estado==='cancelado'?['Cancelado','bad']:j.pe==='rechazado'?['Rechazado','bad']:(j.pe==='terminado'||j.estado==='confirmado')?(p?['Hecho ✓','ok']:myRev[j.prov]?['Completado','ok']:['Califica el servicio','wait']):j.pe==='aceptado'?(p?(isPast(j)?['Marca como hecho','wait']:['Agendado','ok']):['Pendiente','wait']):[p?'Nueva solicitud':'Esperando respuesta','wait'];
 /* bolsa: solo cuentan las recargas que aprueba el administrador; un pago vale si el cliente tenía saldo */
 function ledger(){
   const L={},g=u=>L[u]=L[u]||{rec:0,used:0,hold:0,gan:0,ret:0};
@@ -678,12 +727,12 @@ function money(){
   return{saldo:x.rec-x.used,hold:x.hold,gan:x.gan-x.ret-sum(penR),penC,penR,ok:Lg.ok};
 }
 function recalc(){
-  done=new Set(jobs().filter(j=>j.estado==='confirmado').map(j=>j._cli+'>'+j.prov));
+  done=new Set(jobs().filter(j=>j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado')).map(j=>j._cli+'>'+j.prov));
   revs={};myRev={};
   for(const d of revRaw)for(const k in d.r){const v=d.r[k];if(!v||!(v.e>=1&&v.e<=5)||k===d.id)continue;if(d.id===me)myRev[k]=v;if(done.has(d.id+'>'+k))(revs[k]=revs[k]||[]).push({e:Math.round(v.e),t:String(v.t||''),f:v.f,by:d.id})}
 }
 function jobCard(j){const p=j.prov===me,c=CAT[j.cat]||CATS[0],[l,k]=stOf(j,p);
-  return `<button class="opt" data-act="trab" data-key="${esc(j.key)}"><span class="th" style="background:${c.b}">${ico(c)}</span><span style="display:grid;gap:4px"><b>${esc(c.n)} · ${p?'para '+esc(j.nomCli||'Vecino'):'con '+esc(nomOf(j.prov))}</b><span class="meta">${esc(j.cuando||'')}${j.pago==='bolsa'?' · Bolsa '+esc(clp(+j.monto)):''}</span><span><span class="stt ${k}">${esc(l)}</span></span></span></button>`}
+  return `<button class="opt" data-act="trab" data-key="${esc(j.key)}"><span class="th" style="background:${c.b}">${ico(c)}</span><span style="display:grid;gap:4px"><b>${esc(c.n)} · ${p?'para '+esc(j.nomCli||'Vecino'):'con '+esc(nomOf(j.prov))}</b><span class="meta">${j.cuando?'🗓 '+esc(j.cuando):''}${j.pago==='bolsa'?' · Bolsa '+esc(clp(+j.monto)):''}</span><span><span class="stt ${k}">${esc(l)}</span></span></span></button>`}
 function renderSafe(){
   const ok=!!(db&&me),U=fa.currentUser;
   $('meAuth').innerHTML=U?`<div class="sbox"><div class="res"><span><b>${esc(U.displayName||U.email||'Tu cuenta')}</b><br><small style="color:var(--mut)">${esc(U.email||'')}</small></span><button class="btn alt" data-act="logout">Salir</button></div>${owner?'<span class="stt ok">Administrador</span>':`<small style="color:var(--mut);word-break:break-all">Tu ID: ${esc(U.uid)}</small>`}</div>`
@@ -698,10 +747,12 @@ function renderSafe(){
    <div class="rowb"><button class="btn" style="flex:1" data-act="rec">Recargar</button>${M.gan>0?'<button class="btn alt" style="flex:1" data-act="ret">Retirar lo ganado</button>':''}</div>
    ${M.penC.map(r=>`<div class="res"><span class="meta">Recarga de ${esc(clp(+r.m))} por confirmar</span><button class="lnk" data-act="crec" data-id="${esc(r.id)}">Anular</button></div>`).join('')}
    ${M.penR.map(r=>`<div class="res"><span class="meta">Retiro de ${esc(clp(+r.m))} en proceso</span><button class="lnk" data-act="cret" data-id="${esc(r.id)}">Anular</button></div>`).join('')}</div>`}
-  const J=ok?jobs().filter(j=>j._cli===me||j.prov===me).sort((a,b)=>String(b.creado).localeCompare(String(a.creado))):[];
-  const nNew=J.filter(j=>j.prov===me&&stOf(j,true)[0]==='Nueva solicitud').length,nConf=J.filter(j=>j._cli===me&&j.estado==='activo'&&j.pe==='terminado').length,nAll=nNew+nConf;
+  const up=j=>j.estado==='activo'&&j.pe!=='terminado'&&j.pe!=='rechazado';
+  const J=ok?jobs().filter(j=>j._cli===me||j.prov===me).sort((a,b)=>(up(b)-up(a))||(up(a)?String((a.fecha||'9')+(a.hora||'')).localeCompare(String((b.fecha||'9')+(b.hora||''))):String(b.creado).localeCompare(String(a.creado)))):[];
+  const nNew=J.filter(j=>j.prov===me&&j.estado==='activo'&&!j.pe).length,nRem=J.filter(j=>j.prov===me&&j.estado==='activo'&&j.pe==='aceptado'&&isPast(j)).length,
+   nRev=new Set(J.filter(j=>j._cli===me&&j.estado!=='cancelado'&&(j.pe==='terminado'||j.estado==='confirmado')&&!myRev[j.prov]).map(j=>j.prov)).size,nAll=nNew+nRem+nRev;
   const tabMe=document.querySelector('.nav [data-tab=vReq]');if(tabMe){if(nAll)tabMe.setAttribute('data-n',nAll>9?'9+':String(nAll));else tabMe.removeAttribute('data-n')}
-  $('alertJ').hidden=!nAll;$('alertJ').textContent=!nAll?'':(nNew?`🔔 Tienes ${nNew} solicitud${nNew>1?'es':''} nueva${nNew>1?'s':''} de servicio. `:'')+(nConf?`✅ ${nConf} servicio${nConf>1?'s':''} listo${nConf>1?'s':''}: toca Hecho y deja tu reseña. `:'')+'Toca para ver →';
+  $('alertJ').hidden=!nAll;$('alertJ').textContent=!nAll?'':(nNew?`🔔 Tienes ${nNew} solicitud${nNew>1?'es':''} nueva${nNew>1?'s':''}. `:'')+(nRem?'⏰ Recuerda marcar como hecho tu trabajo cuando ya lo tengas listo. ':'')+(nRev?`⭐ ${nRev>1?nRev+' servicios terminados':'Un servicio terminado'}: deja tu reseña. `:'')+'Toca para ver →';
   $('meTrab').innerHTML=!ok?'<div class="empty" style="padding:18px">Entra a tu cuenta para ver tus solicitudes.</div>':J.length?J.slice(0,30).map(jobCard).join(''):'<div class="empty" style="padding:18px">Cuando solicites o recibas un servicio, aparece aquí con su chat.</div>';
   $('meSeg').innerHTML=!ok?'':`<div class="sbox">${blk.length?`<b style="font-size:14px">Bloqueados</b>${blk.map(u=>`<div class="res"><span>${esc(nomOf(u))}</span><button class="lnk" data-act="unblk" data-id="${esc(u)}">Desbloquear</button></div>`).join('')}`:'<span style="color:var(--mut);font-size:14px">No has bloqueado a nadie.</span>'}
    <button class="btn alt full" data-act="legal">Términos y privacidad</button><button class="lnk" data-act="delacc">Eliminar mi cuenta y mis datos</button></div>`;
@@ -732,23 +783,27 @@ function openSol(pid,pre){
   $('shSol').innerHTML=`<h2>Solicitar a ${esc(o.nombre)}</h2><p style="margin:0;color:var(--mut);font-size:14px">Tu teléfono y dirección no se publican. Cuando ${esc(o.nombre)} acepte, coordinan por el chat de la app.</p>
   <form id="fSol"><label>Tu nombre<input id="sNom" required maxlength="60"></label>
   <label>Servicio<select id="sCat">${sv.map(s=>`<option value="${s.cat}"${s.cat===cat?' selected':''}>${esc(CAT[s.cat].n)}</option>`).join('')}</select></label>
-  <label>¿Para cuándo?<input id="sWhen" required maxlength="60" placeholder="Ej: sábado en la mañana"></label>
+  <div class="note" style="margin:0">Atiende ${esc(hTxt(hOf(o)))}.</div>
+  <div style="display:flex;gap:8px"><label style="flex:1">Día<select id="sDia" required></select></label><label style="flex:1">Hora<select id="sHora" required></select></label></div>
   <label>Sector o villa<input id="sSec" maxlength="60" placeholder="Ej: El Trébol (sin número de casa)"></label>
   <label>Detalle<textarea id="sDet" rows="3" maxlength="300" placeholder="Qué necesitas. No pongas tu dirección exacta."></textarea></label>
   ${BOLSA?`<div><b style="font-size:13px">¿Cómo pagas?</b><div class="radio" style="margin-top:6px"><label><input type="radio" name="sPago" value="directo" checked><span><b>Directo con el vecino</b><br><small style="color:var(--mut)">Acuerdan el pago entre ustedes.</small></span></label><label><input type="radio" name="sPago" value="bolsa"><span><b>Con mi bolsa</b> · disponible ${esc(clp(M.saldo))}<br><small style="color:var(--mut)">Queda retenido y se libera cuando confirmes que el trabajo se hizo.</small></span></label></div></div><label id="sMontoL" hidden>Monto a pagar<input id="sMonto" type="number" min="1000" step="500" inputmode="numeric"></label>`:''}
   ${legalChk('sLeg')}<p class="err" id="sErr"></p><button class="btn full" id="sOk">Enviar solicitud</button></form>`;
-  $('sNom').value=last.nomCli||ofs.find(x=>x._id===me)?.nombre||'';$('sWhen').value=pre.when||'';$('sDet').value=pre.det||'';
+  $('sNom').value=last.nomCli||ofs.find(x=>x._id===me)?.nombre||'';$('sDet').value=(pre.det||'')||(pre.when?'Para: '+pre.when:'');solDays(o);
   if($('sMonto'))$('sMonto').value=pr(cat);
   solCtx={pid,ped:pre.ped||'',pr};openSh('sol');
 }
-$('shSol').addEventListener('change',e=>{if(e.target.name==='sPago')$('sMontoL').hidden=e.target.value!=='bolsa';if(e.target.id==='sCat'&&$('sMonto')&&solCtx)$('sMonto').value=solCtx.pr(e.target.value)});
+function solDays(o){const ds=freeDays(o,10);$('sDia').innerHTML=ds.length?ds.map(d=>`<option value="${d.v}">${esc(d.l)}</option>`).join(''):'<option value="">Sin horas libres</option>';solHours(o)}
+function solHours(o){o=o||ofs.find(x=>x._id===(solCtx||{}).pid);const f=$('sDia').value,hs=f?freeHours(o,f):[];$('sHora').innerHTML=hs.length?hs.map(h=>`<option>${h}</option>`).join(''):'<option value="">—</option>'}
+$('shSol').addEventListener('change',e=>{if(e.target.id==='sDia')solHours();if(e.target.name==='sPago')$('sMontoL').hidden=e.target.value!=='bolsa';if(e.target.id==='sCat'&&$('sMonto')&&solCtx)$('sMonto').value=solCtx.pr(e.target.value)});
 $('shSol').addEventListener('submit',async e=>{
   e.preventDefault();const err=$('sErr');if(!solCtx)return;
   if(!$('sLeg').checked){err.textContent='Acepta los términos para continuar.';return}
   const pago=BOLSA&&document.querySelector('input[name=sPago]:checked')?.value==='bolsa'?'bolsa':'directo',monto=pago==='bolsa'?Math.round(+$('sMonto').value||0):0;
   if(pago==='bolsa'){if(monto<1000){err.textContent='Escribe el monto a pagar (mínimo $1.000).';return}if(monto>money().saldo){err.textContent='Saldo insuficiente. Recarga tu bolsa o elige pago directo.';return}}
   const mine=myJobs();if(mine.length>=50){err.textContent='Tienes demasiados servicios guardados.';return}
-  const j={id:nid(),prov:solCtx.pid,cat:$('sCat').value,cuando:$('sWhen').value.trim(),sector:$('sSec').value.trim(),detalle:$('sDet').value.trim(),pago,monto,estado:'activo',creado:today(),nomCli:$('sNom').value.trim(),msgs:[],ped:solCtx.ped};
+  const fe=$('sDia').value,ho=$('sHora').value;if(!fe||!ho){err.textContent='Elige un día y una hora libres.';return}
+  const j={id:nid(),prov:solCtx.pid,cat:$('sCat').value,cuando:`${$('sDia').selectedOptions[0].textContent} a las ${ho}`,fecha:fe,hora:ho,sector:$('sSec').value.trim(),detalle:$('sDet').value.trim(),pago,monto,estado:'activo',creado:today(),nomCli:$('sNom').value.trim(),msgs:[],ped:solCtx.ped};
   $('sOk').disabled=true;
   try{await saveMyJobs([j,...mine]);openTrab(me+'~'+j.id)}catch(x){err.textContent=errMsg(x);$('sOk').disabled=false}
 });
@@ -766,12 +821,14 @@ function drawTrab(){
   const btn=(a,t,cls)=>`<button class="btn ${cls||''}" style="flex:1" data-act="${a}">${t}</button>`;
   let act='';
   if(P&&open&&!j.pe)act=btn('tacc','Aceptar')+btn('trech','Rechazar','alt');
-  if(P&&open&&j.pe==='aceptado')act=btn('tterm','Marcar como terminado');
-  if(!P&&open)act=(j.pe==='aceptado'||j.pe==='terminado')?btn('tconf','✅ Hecho')+(j.pe==='aceptado'?btn('tcanc','Cancelar','alt'):''):btn('tcanc','Cancelar solicitud','alt');
-  const mr=myRev[j.prov],nomP=o?o.nombre:nomOf(j.prov);
-  if(!P&&j.estado==='confirmado'&&o&&!mr)act=`<button class="btn full" data-act="calif" data-id="${esc(j.prov)}">⭐ Califica a ${esc(nomP)}</button>`;
-  if(!P&&j.estado==='confirmado'&&mr)act=(mr.e>=4?`<a class="btn full" href="${esc(recLink(j,o))}" target="_blank" rel="noopener">📣 Recomendar a ${esc(nomP)}</a>`:'')+`<button class="btn alt full" style="margin-top:8px" data-act="calif" data-id="${esc(j.prov)}">Tu reseña: ${'★'.repeat(mr.e)} · Editar</button>`;
-  const hint=!P&&open&&j.pe==='aceptado'?'Cuando el trabajo esté listo, toca <b>Hecho</b> para calificar a '+esc(nomP)+'.':!P&&open&&j.pe==='terminado'?esc(nomP)+' marcó el trabajo como terminado. Toca <b>Hecho</b> para confirmarlo y dejar tu reseña.':'';
+  if(P&&open&&j.pe==='aceptado')act=btn('tterm','✅ Hecho');
+  if(!P&&open&&j.pe!=='terminado')act=btn('tcanc','Cancelar solicitud','alt');
+  const mr=myRev[j.prov],nomP=o?o.nombre:nomOf(j.prov),fin=j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado');
+  if(!P&&fin&&o&&!mr)act=`<button class="btn full" data-act="calif" data-id="${esc(j.prov)}">⭐ Califica a ${esc(nomP)}</button>`;
+  if(!P&&fin&&mr)act=(mr.e>=4?`<a class="btn full" href="${esc(recLink(j,o))}" target="_blank" rel="noopener">📣 Recomendar a ${esc(nomP)}</a>`:'')+`<button class="btn alt full" style="margin-top:8px" data-act="calif" data-id="${esc(j.prov)}">Tu reseña: ${'★'.repeat(mr.e)} · Editar</button>`;
+  const hint=P&&open&&j.pe==='aceptado'?(isPast(j)?'⏰ Ya pasó la hora acordada. <b>Recuerda marcar como hecho tu trabajo cuando ya lo tengas listo.</b>':'Cuando termines el trabajo, toca <b>Hecho</b>. Así el cliente podrá calificarte.')
+   :!P&&open&&j.pe==='aceptado'?'<b>Pendiente.</b> '+esc(nomP)+' marcará el trabajo como hecho cuando termine; ahí podrás calificarlo.'
+   :!P&&fin&&!mr?esc(nomP)+' marcó el trabajo como <b>hecho</b>. ¿Cómo te fue? Déjale tu reseña.':'';
   const pay=j.pago!=='bolsa'?'Directo entre vecinos':j.estado==='cancelado'||j.pe==='rechazado'?'Bolsa: el monto volvió al saldo':!valid?'Bolsa: saldo insuficiente, pago no válido':j.estado==='confirmado'?'Bolsa: '+clp(+j.monto)+' liberado':'Bolsa: '+clp(+j.monto)+' retenido hasta confirmar';
   const w=!P&&ch.tel?wa(ch.tel,'Hola, te escribo por el servicio de Fixa.'):'';
   box.innerHTML=`<h2>${esc(c.n)}</h2><div class="meta" style="font-size:14px;margin-bottom:8px">${P?'Cliente: '+esc(j.nomCli||'Vecino'):'Con '+esc(nomOf(j.prov))+' '+vb(o)}</div>
@@ -953,9 +1010,10 @@ render();
   db=fdb;me=u0?u0.uid:null;
   if(me){try{owner=(await fs.doc('admins/'+me).get()).exists}catch(e){owner=false}}
   fa.onAuthStateChanged(x=>{if((x?x.uid:null)!==me)location.reload()});
+  setInterval(()=>{if(me&&!document.hidden)render()},60000);
   render();
   const t=setTimeout(()=>{$('status').textContent='No se pudo conectar todavía; los datos pueden estar desactualizados.'},10000);
-  db.collection('ofertas').limit(1000).onSnapshot(s=>{ofs=s.docs.map(d=>({...d.data(),_id:d.id}));if(!s.metadata.fromCache){clearTimeout(t);$('status').hidden=true}render()},()=>{clearTimeout(t);$('status').hidden=false;$('status').textContent='No se pudieron cargar los servicios en este momento.'});
+  db.collection('ofertas').limit(1000).onSnapshot(s=>{ofs=s.docs.map(d=>({...d.data(),_id:d.id}));if(!s.metadata.fromCache){clearTimeout(t);$('status').hidden=true}render();maybeAskHor()},()=>{clearTimeout(t);$('status').hidden=false;$('status').textContent='No se pudieron cargar los servicios en este momento.'});
   db.collection('pedidos').limit(1000).onSnapshot(s=>{pes=s.docs.flatMap(d=>(d.data().items||[]).filter(p=>p&&typeof p==='object').map(p=>({...p,_uid:d.id})));render()},()=>{});
   db.collection('resenas').limit(1000).onSnapshot(s=>{revRaw=s.docs.map(d=>({id:d.id,r:d.data().r||{}}));recalc();render()},()=>{});
   const lerr=x=>{if(!me)return;$('status').hidden=false;$('status').textContent='No se pudieron cargar tus solicitudes'+(x&&x.code==='permission-denied'?' (permiso denegado: revisa las reglas de Firestore).':'. Recarga la página.')};
