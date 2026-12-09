@@ -78,6 +78,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
     <svg viewBox="0 0 108 108" aria-hidden="true"><circle cx="70" cy="34" r="22" fill="#EBCB8B" opacity=".9"/><path d="M14 62 L48 34 L82 62 V98 H14z" fill="#fff"/><path d="M8 64 L48 30 L88 64" fill="none" stroke="#0c1511" stroke-width="6" stroke-linejoin="round"/><rect x="40" y="70" width="16" height="28" rx="3" fill="#D92B3A"/><rect x="62" y="70" width="12" height="12" rx="2" fill="#E8F0EB"/><path d="M84 98 c-2-16 4-28 18-34 c0 16-6 28-18 34z" fill="#EBCB8B"/><path d="M0 98 c4-14 12-20 24-22 c-2 12-10 20-24 22z" fill="#9cc5ad"/></svg>
   </div>
   <div class="note" id="status">Cargando…</div>
+  <button class="note alertj" id="alertJ" data-act="gome" hidden></button>
   <div class="sec"><h2>Servicios</h2><div class="cgrid" id="cats"></div></div>
   <div class="sec"><h2><span id="hTitle">Cerca de ti</span><small id="hCount"></small></h2><div class="list" id="list"></div></div>
 </section>
@@ -155,6 +156,9 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 .nav button{border:0;background:none;display:grid;justify-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--mut);min-height:56px}
 .nav button svg{width:24px;height:24px}
 .nav button[aria-current=page]{color:var(--acc)}
+.nav button[data-tab=vMe]{position:relative}
+.nav button[data-n]::after{content:attr(data-n);position:absolute;top:4px;right:50%;margin-right:-22px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;line-height:18px;text-align:center}
+.alertj{display:block;width:calc(100% - 36px);border:0;text-align:left;background:#0c1511;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
 .nav .plus{justify-self:center;width:56px;height:56px;border-radius:20px;background:var(--acc);color:#fff;box-shadow:0 8px 18px #1B4D3A66;margin-top:-26px;display:grid;place-items:center}
 @media(max-width:600px){.nav{bottom:calc(10px + env(safe-area-inset-bottom))}}
 </style>
@@ -623,6 +627,7 @@ async function sendBot(d){
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
+  if(b.dataset.act==='gome'){document.querySelector('.nav [data-tab=vMe]').click();setTimeout(()=>{const t=$('meTrab');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})},80)}
   if(b.dataset.act==='bot')openBot({});
   if(b.dataset.act==='botp'){const o=ofs.find(x=>x._id===detId);if(!o)return;const s=(o.servicios||[])[0];closeSh();
     const go=cat=>{const sv=(o.servicios||[]).find(x=>x.cat===cat);openBot({cat,com:o.comuna,reg:o.region,prov:{id:o._id,nombre:o.nombre,precio:sv&&+sv.precio>0?+sv.precio:0}})};
@@ -634,7 +639,7 @@ function renderRes(){if(!$('meRes'))return;$('meRes').innerHTML=res.length?res.m
 
 /* ===== seguridad: verificación, servicios con chat, reportes, bloqueos y bolsa ===== */
 /* BOLSA=false oculta el pago con saldo. Cambia TRANSFER y CONTACTO por tus datos reales. */
-const BOLSA=true;
+const BOLSA=false;
 const TRANSFER='Aquí van tus datos de transferencia: banco, tipo y número de cuenta, RUT y correo (edítalos en el código: const TRANSFER).';
 const CONTACTO='contacto@fixa.cl';
 let chats={},myPriv=null,tbRaw=[],rsp={},adm={},revRaw=[],done=new Set(),blk=[],myVer=null,vers=[],myBol=null,bols=[],reps=[],shPrev='',shCur='',trKey=null,solCtx=null,repCtx=null,ofpCtx=null,bolMode='rec',vf={},vFiles={};
@@ -692,6 +697,9 @@ function renderSafe(){
    ${M.penC.map(r=>`<div class="res"><span class="meta">Recarga de ${esc(clp(+r.m))} por confirmar</span><button class="lnk" data-act="crec" data-id="${esc(r.id)}">Anular</button></div>`).join('')}
    ${M.penR.map(r=>`<div class="res"><span class="meta">Retiro de ${esc(clp(+r.m))} en proceso</span><button class="lnk" data-act="cret" data-id="${esc(r.id)}">Anular</button></div>`).join('')}</div>`}
   const J=ok?jobs().filter(j=>j._cli===me||j.prov===me).sort((a,b)=>String(b.creado).localeCompare(String(a.creado))):[];
+  const nNew=J.filter(j=>j.prov===me&&stOf(j,true)[0]==='Nueva solicitud').length,nConf=J.filter(j=>j._cli===me&&stOf(j,false)[0]==='Confirma que se hizo').length,nAll=nNew+nConf;
+  const tabMe=document.querySelector('.nav [data-tab=vMe]');if(tabMe){if(nAll)tabMe.setAttribute('data-n',nAll>9?'9+':String(nAll));else tabMe.removeAttribute('data-n')}
+  $('alertJ').hidden=!nAll;$('alertJ').textContent=!nAll?'':(nNew?`🔔 Tienes ${nNew} solicitud${nNew>1?'es':''} nueva${nNew>1?'s':''} de servicio. `:'')+(nConf?`✅ ${nConf} servicio${nConf>1?'s':''} por confirmar. `:'')+'Toca para ver →';
   $('meTrab').innerHTML=!ok?'':J.length?J.slice(0,30).map(jobCard).join(''):'<div class="empty" style="padding:18px">Cuando solicites o recibas un servicio, aparece aquí con su chat.</div>';
   $('meSeg').innerHTML=!ok?'':`<div class="sbox">${blk.length?`<b style="font-size:14px">Bloqueados</b>${blk.map(u=>`<div class="res"><span>${esc(nomOf(u))}</span><button class="lnk" data-act="unblk" data-id="${esc(u)}">Desbloquear</button></div>`).join('')}`:'<span style="color:var(--mut);font-size:14px">No has bloqueado a nadie.</span>'}
    <button class="btn alt full" data-act="legal">Términos y privacidad</button><button class="lnk" data-act="delacc">Eliminar mi cuenta y mis datos</button></div>`;
@@ -845,7 +853,7 @@ $('shBol').addEventListener('submit',async e=>{
 function openLegal(){
   shPrev=$('ov').classList.contains('on')&&shCur!=='legal'?shCur:'';
   $('shLegal').innerHTML=`<h2>Términos y privacidad</h2>${owner?'<div class="note" style="margin:8px 0">Solo tú ves esto: es un borrador. Revísalo con un abogado antes de lanzar.</div>':''}<div class="legal">
-  <h3>Términos de uso</h3><ul><li>Fixa conecta a vecinos que necesitan un servicio con vecinos que lo ofrecen. No somos empleadores de quienes prestan servicios.</li><li>Cada vecino responde por la información que publica y por el trabajo que realiza.</li><li>Las reseñas solo se pueden dejar después de un servicio confirmado en la app.</li><li>Está prohibido publicar datos falsos, acosar, discriminar o intentar estafar. Podemos suspender cuentas reportadas.</li><li><b>Bolsa:</b> el saldo que recargas queda retenido al pagar un servicio y se libera al vecino cuando confirmas que el trabajo se hizo. Si el servicio se cancela o se rechaza, el monto vuelve a tu saldo.</li></ul>
+  <h3>Términos de uso</h3><ul><li>Fixa conecta a vecinos que necesitan un servicio con vecinos que lo ofrecen. No somos empleadores de quienes prestan servicios.</li><li>Cada vecino responde por la información que publica y por el trabajo que realiza.</li><li>Las reseñas solo se pueden dejar después de un servicio confirmado en la app.</li><li>Está prohibido publicar datos falsos, acosar, discriminar o intentar estafar. Podemos suspender cuentas reportadas.</li><li><b>Pagos:</b> por ahora el pago se acuerda directamente entre el cliente y el vecino.</li></ul>
   <h3>Privacidad</h3><ul><li><b>Qué datos usamos:</b> nombre, comuna, servicios, fotos de trabajos, mensajes, reseñas y, si te verificas, una foto de tu carnet y una selfie.</li><li><b>Para qué:</b> mostrar perfiles, conectar vecinos, prevenir fraudes y verificar identidades.</li><li><b>Quién ve qué:</b> tu teléfono no se muestra públicamente; las fotos de verificación solo las ve el administrador y se borran después de revisarlas. Los reportes se guardan para proteger a la comunidad.</li><li><b>Tus derechos:</b> puedes pedir acceso, corrección o eliminación de tus datos y oponerte a su uso (Ley 19.628 y Ley 21.719). Puedes eliminar tu cuenta desde Mi cuenta.</li><li><b>Contacto:</b> ${esc(CONTACTO)}</li></ul></div>
   <button class="btn full" style="margin-top:14px" data-act="legalok">${shPrev?'Volver':'Entendido'}</button>`;
   openSh('legal');
@@ -943,8 +951,9 @@ render();
   db.collection('ofertas').limit(1000).onSnapshot(s=>{ofs=s.docs.map(d=>({...d.data(),_id:d.id}));if(!s.metadata.fromCache){clearTimeout(t);$('status').hidden=true}render()},()=>{clearTimeout(t);$('status').hidden=false;$('status').textContent='No se pudieron cargar los servicios en este momento.'});
   db.collection('pedidos').limit(1000).onSnapshot(s=>{pes=s.docs.flatMap(d=>(d.data().items||[]).filter(p=>p&&typeof p==='object').map(p=>({...p,_uid:d.id})));render()},()=>{});
   db.collection('resenas').limit(1000).onSnapshot(s=>{revRaw=s.docs.map(d=>({id:d.id,r:d.data().r||{}}));recalc();render()},()=>{});
-  db.collection('trabajos').limit(1000).onSnapshot(s=>{tbRaw=s.docs.flatMap(d=>(d.data().items||[]).filter(j=>j&&typeof j==='object'&&j.id&&j.prov&&j.prov!==d.id).map(j=>({...j,_cli:d.id})));recalc();render()},()=>{});
-  db.collection('resp').limit(1000).onSnapshot(s=>{rsp={};for(const d of s.docs)rsp[d.id]=d.data()||{};recalc();render()},()=>{});
+  const lerr=x=>{if(!me)return;$('status').hidden=false;$('status').textContent='No se pudieron cargar tus solicitudes'+(x&&x.code==='permission-denied'?' (permiso denegado: revisa las reglas de Firestore).':'. Recarga la página.')};
+  db.collection('trabajos').limit(1000).onSnapshot(s=>{tbRaw=s.docs.flatMap(d=>(d.data().items||[]).filter(j=>j&&typeof j==='object'&&j.id&&j.prov&&j.prov!==d.id).map(j=>({...j,_cli:d.id})));recalc();render()},lerr);
+  db.collection('resp').limit(1000).onSnapshot(s=>{rsp={};for(const d of s.docs)rsp[d.id]=d.data()||{};recalc();render()},lerr);
   db.doc('admin/estado').onSnapshot(d=>{adm=dat(d)||{};render()},()=>{});
   if(me){db.doc('verif/'+me).onSnapshot(d=>{myVer=dat(d);render()},()=>{});db.doc('bolsa/'+me).onSnapshot(d=>{myBol=dat(d);render()},()=>{});db.doc('prefs/'+me).onSnapshot(d=>{blk=(dat(d)||{}).blk||[];render()},()=>{});
     db.doc('privado/'+me).onSnapshot(d=>{myPriv=dat(d);render()},()=>{});

@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signed() { return request.auth != null; }
+    function isMe(uid) { return signed() && request.auth.uid == uid; }
+    function isAdmin() {
+      return signed() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Perfiles de vecinos que ofrecen servicios: los ve todo el mundo
+    match /ofertas/{uid} {
+      allow read: if true;
+      allow write: if isMe(uid) || isAdmin();
+    }
+
+    // Pedidos publicados
+    match /pedidos/{uid} {
+      allow read: if true;
+      allow write: if isMe(uid) || isAdmin();
+    }
+
+    // Reseñas
+    match /resenas/{uid} {
+      allow read: if true;
+      allow write: if isMe(uid);
+    }
+
+    // Estado general (verificados, etc.)
+    match /admin/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Solicitudes de servicio (horas pedidas) y respuestas del vecino
+    match /trabajos/{uid} {
+      allow read: if signed();
+      allow write: if isMe(uid);
+    }
+    match /resp/{uid} {
+      allow read: if signed();
+      allow write: if isMe(uid);
+    }
+
+    // Chats: solo el cliente y el vecino de ese servicio
+    match /chats/{id} {
+      allow read, delete: if signed()
+        && (resource.data.cli == request.auth.uid || resource.data.prov == request.auth.uid);
+      allow create: if signed()
+        && (request.resource.data.cli == request.auth.uid || request.resource.data.prov == request.auth.uid);
+      allow update: if signed()
+        && (resource.data.cli == request.auth.uid || resource.data.prov == request.auth.uid)
+        && request.resource.data.cli == resource.data.cli
+        && request.resource.data.prov == resource.data.prov;
+    }
+
+    // Datos privados de cada usuario
+    match /privado/{uid} { allow read, write: if isMe(uid); }
+    match /prefs/{uid}   { allow read, write: if isMe(uid); }
+
+    // Verificación, bolsa y reportes: el dueño y el administrador
+    match /verif/{uid}    { allow read, write: if isMe(uid) || isAdmin(); }
+    match /bolsa/{uid}    { allow read, write: if isMe(uid) || isAdmin(); }
+    match /reportes/{uid} { allow read, write: if isMe(uid) || isAdmin(); }
+
+    // Lista de administradores: solo se edita desde la consola
+    match /admins/{uid} {
+      allow read: if isMe(uid);
+      allow write: if false;
+    }
+  }
+}
