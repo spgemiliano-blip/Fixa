@@ -4,26 +4,76 @@ service cloud.firestore {
 
     function signed() { return request.auth != null; }
     function isMe(uid) { return signed() && request.auth.uid == uid; }
-    function isAdmin() {
-      return signed() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    function pth(c, id) { return /databases/$(database)/documents/$(c)/$(id); }
+
+    // ===== Roles =====
+    // Administrador: está en /admins (se edita solo desde la consola) o tiene rol "admin" en /roles.
+    // Moderador: tiene rol "moderador" en /roles. Los roles los asigna un administrador.
+    function rolDe(uid) {
+      return exists(pth('roles', uid)) ? get(pth('roles', uid)).data.get('rol', '') : '';
     }
-    // Suspendido por insultos (7 días) o eliminado (3 suspensiones)
+    function isAdmin() {
+      return signed() && (exists(pth('admins', request.auth.uid)) || rolDe(request.auth.uid) == 'admin');
+    }
+    function isMod() { return signed() && (isAdmin() || rolDe(request.auth.uid) == 'moderador'); }
+
+    // ===== Sanciones =====
+    // alcance "total": no puede publicar, comentar, pedir ni ofrecer servicios.
+    // alcance "comunidad": solo no puede publicar ni comentar en Comunidad.
+    function sanDe() { return get(pth('sanciones', request.auth.uid)).data; }
+    function hasSan() { return signed() && exists(pth('sanciones', request.auth.uid)); }
+    function activa() { return sanDe().get('hasta', request.time) > request.time; }
     function banned() {
-      return signed() && exists(/databases/$(database)/documents/sanciones/$(request.auth.uid))
-        && (get(/databases/$(database)/documents/sanciones/$(request.auth.uid)).data.eliminado == true
-            || get(/databases/$(database)/documents/sanciones/$(request.auth.uid)).data.hasta > request.time);
+      return hasSan() && (sanDe().get('eliminado', false) == true
+        || (activa() && sanDe().get('alcance', 'total') != 'comunidad'));
+    }
+    function bannedCom() { return hasSan() && (sanDe().get('eliminado', false) == true || activa()); }
+
+    // ===== Verificación (se actualiza sola cuando Didit o el administrador cambian el estado) =====
+    function verificado(uid) {
+      return (exists(pth('verificaciones', uid)) && get(pth('verificaciones', uid)).data.get('verificado', false) == true)
+        || (exists(pth('admin', 'estado')) && get(pth('admin', 'estado')).data.get('verificados', {}).keys().hasAny([uid]));
+    }
+
+    // ===== Filtros de texto =====
+    function sinInsultos(t) {
+      return !t.lower().matches('(?s).*(conchetumare|conchetumadre|conchatumare|conchesumare|culiao|culiado|hijo de puta|hijos de puta|maricon|maricón|qliao|weon culiao|chupala).*');
+    }
+    // Posible fraude o spam: se permite publicar, pero queda marcado para revisión (debe coincidir con la app)
+    function alertaOk(d) {
+      let t = d.texto.lower();
+      let al = d.get('alerta', '');
+      return al in ['', 'spam', 'fraude']
+        && (!t.matches('(?s).*(inversion|inversión|cripto|bitcoin|usdt|forex|sorteo|herencia|por adelantado|gana dinero|gana plata|ganar dinero|dinero facil|dinero fácil|codigo de verificacion|código de verificación|tu clave|clave del banco|clave bancaria).*') || al == 'fraude')
+        && (!t.matches('(?s)(.*(https?://|www[.])){3,}.*') || al in ['spam', 'fraude']);
+    }
+    function textoOk(d, max) {
+      return d.texto is string && d.texto.size() >= 3 && d.texto.size() <= max && sinInsultos(d.texto) && alertaOk(d);
+    }
+
+    // ===== Límite de frecuencia: verificados pueden publicar más seguido =====
+    function espera(parent) {
+      let v = verificado(request.auth.uid);
+      return parent == '' ? (v ? 20 : 60) : (v ? 5 : 15);
+    }
+    function frecuenciaOk(parent) {
+      let L = pth('limites', request.auth.uid);
+      return getAfter(L).data.ultimo == request.time
+        && (!exists(L) || get(L).data.ultimo + duration.value(espera(parent), 's') <= request.time);
     }
 
     // Perfiles de vecinos que ofrecen servicios: los ve todo el mundo
     match /ofertas/{uid} {
       allow read: if true;
-      allow write: if isMe(uid) || isAdmin();
+      allow create, update: if (isMe(uid) && !banned()) || isAdmin();
+      allow delete: if isMe(uid) || isAdmin();
     }
 
     // Pedidos publicados
     match /pedidos/{uid} {
       allow read: if true;
-      allow write: if isMe(uid) || isAdmin();
+      allow create, update: if (isMe(uid) && !banned()) || isAdmin();
+      allow delete: if isMe(uid) || isAdmin();
     }
 
     // Reseñas
@@ -32,8 +82,8 @@ service cloud.firestore {
       allow write: if isMe(uid);
     }
 
-    // Estado general (verificados, etc.)
-    match /admin/{doc} {
+    // Estado general (verificados, criterios de prioridad, etc.)
+    match /admin/{d} {
       allow read: if true;
       allow write: if isAdmin();
     }
@@ -60,23 +110,202 @@ service cloud.firestore {
         && request.resource.data.prov == resource.data.prov;
     }
 
-    // Comunidad: feed público. Sin insultos y sin usuarios suspendidos.
+    // ===== Comunidad =====
+    // Todos los vecinos registrados (verificados o no) publican en Comentario, Necesito y Recomiendo.
     match /feed/{id} {
       allow read: if true;
-      allow create: if signed()
+
+      allow create: if signed() && !bannedCom()
+        && request.resource.data.keys().hasOnly(['uid','nombre','comuna','region','tipo','texto','parent','f','estado','rec','alerta'])
         && request.resource.data.uid == request.auth.uid
-        && !banned()
-        && request.resource.data.texto is string
-        && request.resource.data.texto.size() <= 400
-        && !request.resource.data.texto.lower().matches('.*(conchetumare|conchetumadre|culiao|culiado|hijo de puta|maricon|qliao).*');
+        && request.resource.data.tipo in ['c','n','r']
+        && request.resource.data.parent is string
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40
+        && (request.resource.data.parent == ''
+            ? textoOk(request.resource.data, 400)
+            : (request.resource.data.tipo == 'c' && textoOk(request.resource.data, 300)
+               && exists(pth('feed', request.resource.data.parent))))
+        && (!('estado' in request.resource.data) || (request.resource.data.estado == 'abierta' && request.resource.data.tipo == 'n' && request.resource.data.parent == ''))
+        && (!('rec' in request.resource.data) || (request.resource.data.tipo == 'r'
+            && request.resource.data.rec.keys().hasOnly(['uid','nombre'])
+            && request.resource.data.rec.uid is string && request.resource.data.rec.nombre is string
+            && request.resource.data.rec.nombre.size() <= 60 && sinInsultos(request.resource.data.rec.nombre)))
+        && frecuenciaOk(request.resource.data.parent);
+
+      // Dueño: edita el texto, marca su "Necesito" como resuelta o cerrada y quién lo ayudó.
+      // Moderador: oculta y marca revisado. Restaurar contenido oculto: solo administrador.
+      allow update: if signed() && (
+        (resource.data.uid == request.auth.uid && !bannedCom()
+          && resource.data.get('oculto', false) == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['texto','ed','estado','ayudo','ayudoRep','alerta','revisado'])
+          && textoOk(request.resource.data, resource.data.parent == '' ? 400 : 300)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['texto','revisado'])
+              || request.resource.data.get('revisado', false) == false)
+          && (!('estado' in request.resource.data) || (resource.data.tipo == 'n' && request.resource.data.estado in ['abierta','resuelta','cerrada']))
+          && (request.resource.data.get('ayudo', '') == ''
+              || (request.resource.data.ayudo != request.auth.uid
+                  && get(pth('feed', request.resource.data.ayudoRep)).data.parent == id
+                  && get(pth('feed', request.resource.data.ayudoRep)).data.uid == request.resource.data.ayudo)))
+        || (isMod()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['oculto','ocPor','ocMot','ocF','revisado'])
+          && request.resource.data.get('oculto', false) is bool
+          && (request.resource.data.get('oculto', false) == true || resource.data.get('oculto', false) == false || isAdmin()))
+      );
+
       allow delete: if signed() && (resource.data.uid == request.auth.uid || isAdmin());
     }
 
-    // Suspensiones: el usuario solo puede sumarse sanciones; el admin puede todo
+    // Frecuencia de publicación de cada vecino
+    match /limites/{uid} {
+      allow read: if isMe(uid);
+      allow create, update: if isMe(uid) && request.resource.data.keys().hasOnly(['ultimo'])
+        && request.resource.data.ultimo == request.time;
+    }
+
+    // Perfil público (nombre, foto y comuna)
+    match /perfiles/{uid} {
+      allow read: if true;
+      allow create, update: if isMe(uid) && !banned()
+        && request.resource.data.keys().hasOnly(['nombre','foto','comuna','region','creado','visto','actualizado'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 2
+        && request.resource.data.nombre.size() <= 40 && sinInsultos(request.resource.data.nombre)
+        && (!('foto' in request.resource.data) || (request.resource.data.foto is string && request.resource.data.foto.size() < 90000));
+      allow delete: if isMe(uid) || isAdmin();
+    }
+
+    // Roles: públicos para mostrar insignias; solo un administrador los cambia (nunca el suyo)
+    match /roles/{uid} {
+      allow read: if true;
+      allow create, update: if isAdmin() && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['rol','por','f'])
+        && request.resource.data.rol in ['moderador','admin']
+        && request.resource.data.por == request.auth.uid;
+      allow delete: if isAdmin() && uid != request.auth.uid;
+    }
+
+    // Votos de utilidad: uno por persona y publicación; no a lo propio
+    match /votos/{id} {
+      allow read: if true;
+      allow create, update: if signed() && !bannedCom()
+        && request.resource.data.keys().hasOnly(['p','u','a','v','f'])
+        && id == request.resource.data.p + '_' + request.auth.uid
+        && request.resource.data.u == request.auth.uid
+        && request.resource.data.v in [1, -1]
+        && request.resource.data.a != request.auth.uid
+        && get(pth('feed', request.resource.data.p)).data.uid == request.resource.data.a;
+      allow delete: if signed() && resource.data.u == request.auth.uid;
+    }
+
+    // Valoraciones: solo quien publicó un "Necesito" puede valorar al vecino que respondió y lo ayudó
+    match /valoraciones/{post} {
+      allow read: if true;
+      allow create, update: if signed() && !bannedCom()
+        && request.resource.data.keys().hasOnly(['de','a','post','v','t','f'])
+        && request.resource.data.de == request.auth.uid
+        && request.resource.data.post == post
+        && request.resource.data.v in [1, -1]
+        && request.resource.data.t is string && request.resource.data.t.size() <= 250 && sinInsultos(request.resource.data.t)
+        && request.resource.data.a is string && request.resource.data.a != '' && request.resource.data.a != request.auth.uid
+        && get(pth('feed', post)).data.uid == request.auth.uid
+        && get(pth('feed', post)).data.get('estado', '') == 'resuelta'
+        && get(pth('feed', post)).data.get('ayudo', '') == request.resource.data.a
+        && (resource == null || resource.data.de == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    // Denuncias: las ve el equipo de moderación y quien denunció
+    match /denuncias/{id} {
+      allow read: if isMod() || (signed() && resource.data.de == request.auth.uid);
+      allow create: if signed() && !bannedCom()
+        && request.resource.data.keys().hasOnly(['de','tipo','id','a','motivo','texto','f','estado','ref'])
+        && id == request.auth.uid + '_' + request.resource.data.id
+        && request.resource.data.de == request.auth.uid
+        && request.resource.data.estado == 'abierta'
+        && request.resource.data.tipo in ['pub','com','usuario']
+        && request.resource.data.a is string && request.resource.data.a != request.auth.uid
+        && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 80
+        && request.resource.data.texto is string && request.resource.data.texto.size() <= 400;
+      allow update: if isMod()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado','por','res','rf'])
+        && request.resource.data.estado in ['abierta','confirmada','descartada']
+        && request.resource.data.por == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // Advertencias del equipo de moderación
+    match /advertencias/{id} {
+      allow read: if isMod() || (signed() && resource.data.a == request.auth.uid);
+      allow create: if isMod()
+        && request.resource.data.keys().hasOnly(['a','por','texto','f','leida','ref'])
+        && request.resource.data.por == request.auth.uid
+        && request.resource.data.leida == false
+        && request.resource.data.texto is string && request.resource.data.texto.size() <= 300;
+      allow update: if (signed() && resource.data.a == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leida'])
+          && request.resource.data.leida == true)
+        || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Historial de comportamiento (público, solo contadores). Los moderadores solo pueden sumar.
+    match /conducta/{uid} {
+      allow read: if true;
+      allow create, update: if isAdmin() || (isMod()
+        && request.resource.data.keys().hasOnly(['conf','sanc','adv'])
+        && request.resource.data.get('conf', 0) >= (resource == null ? 0 : resource.data.get('conf', 0))
+        && request.resource.data.get('sanc', 0) >= (resource == null ? 0 : resource.data.get('sanc', 0))
+        && request.resource.data.get('adv', 0) >= (resource == null ? 0 : resource.data.get('adv', 0)));
+      allow delete: if isAdmin();
+    }
+
+    // Registro de infracciones y acciones de moderación: no se edita ni se borra
+    match /registro/{id} {
+      allow read: if isMod();
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['acc','a','por','motivo','ref','f','ts'])
+        && request.resource.data.ts == request.time
+        && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 200
+        && ((isMod() && request.resource.data.por == request.auth.uid)
+            || (request.resource.data.por == 'sistema' && request.resource.data.a == request.auth.uid
+                && request.resource.data.acc in ['suspension','expulsion']));
+      allow update, delete: if false;
+    }
+
+    // Sanciones
+    function sanKeys() {
+      return request.resource.data.keys().hasOnly(['strikes','hasta','eliminado','f','motivo','por','alcance'])
+        && request.resource.data.strikes is int
+        && request.resource.data.hasta is timestamp
+        && request.resource.data.get('alcance', 'total') in ['total','comunidad'];
+    }
+    function prevStrikes() { return resource == null ? 0 : resource.data.get('strikes', 0); }
+    function prevElim() { return resource == null ? false : resource.data.get('eliminado', false); }
+    function prevHastaOk() { return resource == null || request.resource.data.hasta >= resource.data.get('hasta', request.time); }
+    // El propio vecino solo puede sumarse una suspensión (filtro automático de insultos): nunca quitársela
+    function autoSancionOk() {
+      let n = request.resource.data.strikes;
+      return sanKeys() && n == prevStrikes() + 1 && prevElim() == false
+        && request.resource.data.eliminado == (n >= 2)
+        && request.resource.data.alcance == 'total'
+        && request.resource.data.hasta >= request.time + duration.value(6, 'd')
+        && prevHastaOk();
+    }
+    // Moderador: suspende y aplica la norma de insultos; no puede quitar sanciones ni expulsar por su cuenta
+    function modSancionOk() {
+      let n = request.resource.data.strikes;
+      return sanKeys() && request.resource.data.por == request.auth.uid
+        && n >= prevStrikes() && n <= prevStrikes() + 1
+        && prevHastaOk()
+        && request.resource.data.eliminado == (prevElim() || (n > prevStrikes() && n >= 2))
+        && (request.resource.data.alcance == 'total'
+            || resource == null || resource.data.get('alcance', 'total') == 'comunidad'
+            || resource.data.get('hasta', request.time) <= request.time);
+    }
     match /sanciones/{uid} {
-      allow read: if isMe(uid) || isAdmin();
-      allow create: if isAdmin() || (isMe(uid) && request.resource.data.strikes == 1);
-      allow update: if isAdmin() || (isMe(uid) && request.resource.data.strikes == resource.data.strikes + 1);
+      allow read: if isMe(uid) || isMod();
+      allow create, update: if isAdmin()
+        || (isMod() && uid != request.auth.uid && rolDe(uid) == '' && !exists(pth('admins', uid)) && modSancionOk())
+        || (isMe(uid) && autoSancionOk());
       allow delete: if isAdmin();
     }
 
@@ -84,7 +313,8 @@ service cloud.firestore {
     match /privado/{uid} { allow read, write: if isMe(uid); }
     match /prefs/{uid}   { allow read, write: if isMe(uid); }
 
-    // Verificación, bolsa y reportes: el dueño y el administrador
+    // Verificación manual antigua (fotos de cédula), bolsa y reportes: solo el dueño y el administrador.
+    // Los moderadores no ven datos de verificación.
     match /verif/{uid}    { allow read, write: if isMe(uid) || isAdmin(); }
     match /bolsa/{uid}    { allow read, write: if isMe(uid) || isAdmin(); }
     match /reportes/{uid} { allow read, write: if isMe(uid) || isAdmin(); }
