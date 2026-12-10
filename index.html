@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fixa</title>
-<meta name="description" content="Prototipo de app móvil para encontrar vecinos que ofrecen servicios para la casa por comuna, como pasto, lavado de autos, piscinas y cuidado de perros. Se puede buscar, ver perfiles verificados con reseñas, publicar pedidos, solicitar servicios con chat, pagar con una bolsa de saldo, reportar o bloquear, tomar hora con un asistente y destacar el perfil con planes Pro y Destacado. Diseño verde esmeralda dentro de un marco de celular; es un marketplace de servicios del hogar.">
+<meta name="description" content="Prototipo de app móvil para encontrar vecinos que ofrecen servicios para la casa por comuna, como pasto, lavado de autos, piscinas y cuidado de perros. Se puede buscar, ver perfiles verificados con reseñas, publicar pedidos, solicitar servicios con chat, pagar con una bolsa de saldo, reportar o bloquear, tomar hora con un asistente y destacar el perfil con los planes Fix Activo y Fix Top. Diseño verde esmeralda dentro de un marco de celular; es un marketplace de servicios del hogar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -374,20 +374,31 @@ const save=()=>{try{localStorage.setItem('mv2',JSON.stringify({reg:f.reg,com:f.c
 const avg=id=>{const l=revs[id]||[];return l.length?{a:l.reduce((s,r)=>s+r.e,0)/l.length,n:l.length}:null};
 const minP=o=>{const p=(o.servicios||[]).map(s=>+s.precio).filter(x=>x>0);return p.length?Math.min(...p):0};
 /* planes: cambia precios aquí; pon COBRO=true cuando actives el pago */
-const PLANES={pro:{n:'Vecino Pro',p:3990,per:'mes',dias:30,b:['Insignia PRO en tu perfil','Apareces antes que los perfiles gratis','Primero en el asistente para tomar hora']},dst:{n:'Destacado',p:2490,per:'semana',dias:7,b:['Primer lugar en tu comuna','Marco de color y etiqueta DESTACADO','Se suma a tu plan actual']}};
+const GRATIS=2; /* servicios gratis antes de tener que pagar un plan para seguir apareciendo */
+const PLANES={pro:{n:'Fix Activo',p:3990,per:'mes',dias:30,r:'Para seguir apareciendo y recibir clientes.',b:['Tu perfil sigue visible en las búsquedas de tus comunas','Recibes solicitudes y horas con Fixy sin límite','Insignia FIX en tu perfil']},dst:{n:'Fix Top',p:8990,per:'mes',dias:30,r:'Para salir de los primeros y conseguir más clientes.',b:['Todo lo de Fix Activo','Apareces entre los primeros de tu comuna','Marco de color y etiqueta FIX TOP','Fixy te recomienda primero al tomar hora']}};
 const COBRO=false;
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)};
 const isOn=(o,k)=>!!(o&&typeof o[k]==='string'&&o[k]>=day(0));
-const bdg=o=>(isOn(o,'dst')?'<span class="badge dst">DESTACADO</span>':'')+(isOn(o,'pro')?'<span class="badge pro">PRO</span>':'');
-const planBox=o=>{const pr=isOn(o,'pro'),ds=isOn(o,'dst');return `<div class="rq"><b>${pr?'Vecino Pro':'Plan Gratis'}${ds?' + Destacado':''}</b><span style="color:var(--mut);font-size:14px">${pr?'Pro hasta el '+esc(fdate(o.pro))+'. ':''}${ds?'Destacado hasta el '+esc(fdate(o.dst))+'.':''}${!pr&&!ds?'Tu perfil aparece en las búsquedas de tu zona. Destácalo para salir primero.':''}</span><button class="btn full" data-act="plan">${pr&&ds?'Ver planes':'Destacar mi perfil'}</button></div>`};
-function drawPlan(msg){
+const bdg=o=>isOn(o,'dst')?'<span class="badge dst">FIX TOP</span>':isOn(o,'pro')?'<span class="badge pro">FIX</span>':'';
+const conPlan=o=>isOn(o,'pro')||isOn(o,'dst');
+let _uc=null,_ucT=null,_ucR=null;
+const usados=id=>{if(_ucT!==tbRaw||_ucR!==rsp){_uc={};for(const j of jobs())if(j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado'))_uc[j.prov]=(_uc[j.prov]||0)+1;_ucT=tbRaw;_ucR=rsp}return _uc[id]||0};
+const visible=o=>!!o&&(o.ejemplo||conPlan(o)||usados(o._id)<GRATIS);
+const planBox=o=>{const pr=isOn(o,'pro'),ds=isOn(o,'dst'),u=usados(o._id),q=Math.max(0,GRATIS-u);
+  const t=ds?'Fix Top':pr?'Fix Activo':q?'Prueba gratis':'Perfil oculto';
+  const d=ds?'Fix Top activo hasta el '+esc(fdate(o.dst))+'. Apareces entre los primeros de tu comuna.':pr?'Fix Activo hasta el '+esc(fdate(o.pro))+'. Tu perfil está visible para los clientes.':q?`Te ${q===1?'queda 1 servicio gratis':'quedan '+q+' servicios gratis'} de ${GRATIS}. Después, activa un plan para seguir apareciendo.`:`Usaste tus ${GRATIS} servicios gratis. Tu perfil no aparece en las búsquedas hasta que actives un plan.`;
+  return `<div class="rq"><b>${t}</b><span style="color:var(--mut);font-size:14px">${d}</span><button class="btn full" data-act="plan">${pr||ds?'Ver planes':'Ver planes Fix'}</button></div>`};
+function drawPlan(msg,pago){
   const o=ofs.find(x=>x._id===me);if(!o){closeSh();return}
-  $('plan').innerHTML=`<h2>Destaca tu perfil</h2><p style="margin:0 0 12px;color:var(--mut);font-size:14px">${COBRO?'Elige un plan para conseguir más clientes.':'Durante el lanzamiento puedes probar los planes gratis.'}</p>
-  <div class="list"><div class="plan">${!isOn(o,'pro')?'<span class="now">TU PLAN ACTUAL</span>':''}<b>Gratis</b><div class="pr">$0</div><ul><li>Perfil con fotos, precios y comunas</li><li>Contacto por WhatsApp y reseñas</li></ul></div>
-  ${Object.entries(PLANES).map(([k,p])=>{const on=isOn(o,k);return `<div class="plan${k==='dst'?' hot':''}">${on?`<span class="now">ACTIVO HASTA EL ${esc(fdate(o[k]))}</span>`:''}<b>${esc(p.n)}</b><div class="pr">${esc(clp(p.p))} <small>/ ${p.per}</small></div><ul>${p.b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="btn full${on?' alt':''}" data-act="act" data-k="${k}"${on&&!COBRO?' disabled':''}>${on?(COBRO?'Extender '+p.dias+' días':'Activo'):COBRO?'Pagar '+esc(clp(p.p)):'Probar gratis '+p.dias+' días'}</button></div>`}).join('')}</div>
-  <p class="err">${esc(msg||'')}</p><p style="color:var(--mut);font-size:12.5px;margin:4px 0 0">Precios de lanzamiento; pueden cambiar antes de empezar a cobrar.</p>`;
+  if(pago&&PLANES[pago]){const p=PLANES[pago];$('plan').innerHTML=`<h2>${esc(p.n)}: ${esc(clp(p.p))} / ${p.per}</h2><p style="margin:0;color:var(--mut);font-size:14px">Mientras activamos el pago en línea, el plan se paga por transferencia. Cuando confirmemos el pago, lo activamos por ${p.dias} días.</p>
+  <div class="rq" style="margin:12px 0;font-size:14px"><b>Datos para transferir</b><div style="white-space:pre-line;color:var(--mut)">${esc(TRANSFER)}</div><b>En el comentario de la transferencia escribe:</b><div style="color:var(--mut);word-break:break-all">${esc(p.n)} · ${esc(me)}</div><span style="color:var(--mut)">Envía el comprobante a ${esc(CONTACTO)}.</span></div>
+  <button class="btn alt full" data-act="plan">Volver a los planes</button>`;return}
+  const u=usados(me),q=Math.max(0,GRATIS-u);
+  $('plan').innerHTML=`<h2>Planes Fix</h2><p style="margin:0 0 12px;color:var(--mut);font-size:14px">Tus primeros ${GRATIS} servicios en Fixa son gratis${q?` (te ${q===1?'queda 1':'quedan '+q})`:' (ya los usaste)'}. Después, elige un plan para seguir apareciendo ante los clientes.</p>
+  <div class="list">${Object.entries(PLANES).map(([k,p])=>{const on=isOn(o,k);return `<div class="plan${k==='dst'?' hot':''}">${on?`<span class="now">ACTIVO HASTA EL ${esc(fdate(o[k]))}</span>`:''}<b>${esc(p.n)}</b><span style="font-size:14px">${esc(p.r)}</span><div class="pr">${esc(clp(p.p))} <small>/ ${p.per}</small></div><ul>${p.b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="btn full${on?' alt':''}" data-act="act" data-k="${k}">${on?'Extender '+p.dias+' días':'Elegir '+esc(p.n)}</button></div>`}).join('')}</div>
+  <p class="err">${esc(msg||'')}</p><p style="color:var(--mut);font-size:12.5px;margin:4px 0 0">Los planes duran ${PLANES.pro.dias} días. No se renuevan solos.</p>`;
 }
 const errMsg=x=>x&&x.code==='permission-denied'?'No tienes permiso para hacer esto. Cierra sesión y vuelve a entrar.':x&&x.code==='resource-exhausted'?'La app llegó a su límite de datos.':'No se pudo guardar. Intenta de nuevo.';
 
@@ -412,7 +423,7 @@ function render(){
   document.querySelectorAll('.locTxt').forEach(s=>s.textContent=where);
   $('cats').innerHTML=CATS.map(c=>`<button class="cat" data-k="${c.k}" aria-pressed="${f.cat===c.k}"><span class="ic" style="${f.cat===c.k?'':'background:'+c.b}">${ico(c)}</span>${esc(c.s)}</button>`).join('');
   const q=norm(f.q.trim());
-  const r=ofs.filter(o=>!blk.includes(o._id)&&(!f.reg||o.region===f.reg)&&(!f.com||o.comuna===f.com||(o.cobertura||[]).includes(f.com))&&(!f.cat||(o.servicios||[]).some(s=>s.cat===f.cat))&&(!q||norm([o.nombre,o.descripcion,o.comuna,o.region,...(o.cobertura||[]),...(o.servicios||[]).map(s=>CAT[s.cat]?.n)].join(' ')).includes(q)))
+  const r=ofs.filter(o=>!blk.includes(o._id)&&(o._id===me||visible(o))&&(!f.reg||o.region===f.reg)&&(!f.com||o.comuna===f.com||(o.cobertura||[]).includes(f.com))&&(!f.cat||(o.servicios||[]).some(s=>s.cat===f.cat))&&(!q||norm([o.nombre,o.descripcion,o.comuna,o.region,...(o.cobertura||[]),...(o.servicios||[]).map(s=>CAT[s.cat]?.n)].join(' ')).includes(q)))
    .sort((a,b)=>(!!a.ejemplo-!!b.ejemplo)||(isOn(b,'dst')-isOn(a,'dst'))||(isOn(b,'pro')-isOn(a,'pro'))||(isVer(b._id)-isVer(a._id))||((f.com&&b.comuna===f.com)-(f.com&&a.comuna===f.com))||((avg(b._id)?.a||0)-(avg(a._id)?.a||0))||String(b.actualizado||'').localeCompare(String(a.actualizado||'')));
   $('hTitle').textContent=f.cat?CAT[f.cat].n:'Cerca de ti';$('hCount').textContent=r.length+(r.length===1?' vecino':' vecinos');
   $('list').innerHTML=r.length?r.map(pcard).join(''):`<div class="empty"><b>Aún no hay prestadores disponibles</b>Todavía no hay personas que ofrezcan este servicio en ${esc(where)}. Intenta con otra comuna u ofrece tus servicios.<br><br><button class="btn" data-act="offer">Ofrecer mis servicios</button></div>`;
@@ -421,7 +432,7 @@ function render(){
   $('rList').innerHTML=rq.length?rq.map(rcard).join(''):`<div class="empty"><b>Sin pedidos por ahora</b>No hay pedidos en ${esc(where)}. ¿Necesitas algo? Publica el tuyo.</div>`;
   const mine=ofs.find(o=>o._id===me),av=mine&&avg(me);
   $('meBox').innerHTML=!me?'':mine?`${pcard(mine)}<button class="btn alt full" style="margin-top:10px" data-act="hor">🕒 Mis horarios: ${esc(mine.horario?hTxt(mine.horario):'sin definir, toca para configurar')}</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div class="rq"><small style="color:var(--mut)">Calificación</small><b style="font-size:22px">${av?av.a.toFixed(1)+' ★':'—'}</b></div><div class="rq"><small style="color:var(--mut)">Reseñas</small><b style="font-size:22px">${av?av.n:0}</b></div></div><button class="btn alt full" style="margin-top:10px" data-act="offer">Editar mi perfil</button>`:`<div class="empty"><b>¿Haces trabajos en casas?</b>Crea tu perfil gratis con fotos, precios y comunas.<br><br><button class="btn" data-act="offer">Crear mi perfil</button></div>`;
-  $('mePlan').innerHTML=mine?planBox(mine):'<div class="empty" style="padding:18px">Crea tu perfil para ver los planes Pro y Destacado.</div>';
+  $('mePlan').innerHTML=mine?planBox(mine):'<div class="empty" style="padding:18px">Crea tu perfil para ver los planes Fix.</div>';
   if($('ov').classList.contains('on')&&!$('plan').hidden)drawPlan();
   renderRes();
   const myR=pes.filter(p=>p._uid===me);
@@ -493,10 +504,7 @@ document.addEventListener('click',async e=>{
   if(a==='offer')openOffer();
   if(a==='req')openReq();
   if(a==='plan'){if(!ofs.find(x=>x._id===me)){openOffer();return}openSh('plan');drawPlan()}
-  if(a==='act'){const o=ofs.find(x=>x._id===me),k=b.dataset.k;if(!o||!db||!PLANES[k])return;
-    if(COBRO){drawPlan('El pago en línea todavía no está disponible.');return}
-    const {_id,...doc}=o;doc[k]=addD(isOn(o,k)?o[k]:day(0),PLANES[k].dias);b.disabled=true;b.textContent='Activando…';
-    try{await db.doc('ofertas/'+me).set(doc)}catch(x){drawPlan(errMsg(x))}}
+  if(a==='act'){const k=b.dataset.k;if(!PLANES[k]||!ofs.find(x=>x._id===me))return;drawPlan('',k);return}
   if(a==='adm'&&db){const o=ofs.find(x=>x._id===b.dataset.id),k=b.dataset.k;if(!o||!PLANES[k])return;const {_id,...doc}=o;
     if(isOn(o,k))delete doc[k];else doc[k]=addD(day(0),PLANES[k].dias);b.textContent='Guardando…';
     try{await db.doc('ofertas/'+_id).set(doc)}catch(x){b.textContent='No se pudo'}}
@@ -629,7 +637,7 @@ function askComTxt(msg){
   });
 }
 function askProv(){
-  const l=ofs.filter(o=>o._id!==me&&!o.ejemplo&&!blk.includes(o._id)&&(o.servicios||[]).some(s=>s.cat===B.d.cat)&&(o.comuna===B.d.com||(o.cobertura||[]).includes(B.d.com))).sort((a,b)=>(isOn(b,'dst')+isOn(b,'pro'))-(isOn(a,'dst')+isOn(a,'pro')));
+  const l=ofs.filter(o=>o._id!==me&&!o.ejemplo&&visible(o)&&!blk.includes(o._id)&&(o.servicios||[]).some(s=>s.cat===B.d.cat)&&(o.comuna===B.d.com||(o.cobertura||[]).includes(B.d.com))).sort((a,b)=>(isOn(b,'dst')+isOn(b,'pro'))-(isOn(a,'dst')+isOn(a,'pro')));
   const pr=o=>{const s=(o.servicios||[]).find(x=>x.cat===B.d.cat);return s&&+s.precio>0?+s.precio:0};
   if(!l.length)return ask(`Todavía no hay vecinos que hagan ${CAT[B.d.cat].n.toLowerCase()} en ${B.d.com}. ¿Cómo deseas continuar?`,
     [{l:'Buscar en otra comuna',v:'com'},{l:'Publicar un pedido',v:'ped'},{l:'Cerrar',v:'no'}],null,
@@ -806,6 +814,7 @@ function openSol(pid,pre){
   if(banGate())return;
   pre=pre||{};const o=ofs.find(x=>x._id===pid);if(!o)return;
   if(!me){openLogin('Inicia sesión para solicitar servicios.');return}
+  if(o._id!==me&&!visible(o)){$('status').hidden=false;$('status').textContent='Este vecino no está recibiendo solicitudes por ahora.';return}
   const sv=(o.servicios||[]).filter(s=>CAT[s.cat]),M=money(),last=myJobs()[0]||{},cat=pre.cat&&sv.some(s=>s.cat===pre.cat)?pre.cat:(sv[0]||{}).cat;
   const pr=c=>{const s=sv.find(x=>x.cat===c);return s&&+s.precio>0?+s.precio:''};
   $('shSol').innerHTML=`<h2>Solicitar a ${esc(o.nombre)}</h2><p style="margin:0;color:var(--mut);font-size:14px">Tu teléfono y dirección no se publican. Cuando ${esc(o.nombre)} acepte, coordinan por el chat de la app.</p>
