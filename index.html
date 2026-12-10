@@ -729,8 +729,8 @@ function renderRes(){if(!$('meRes'))return;$('meRes').innerHTML=res.length?res.m
 /* ===== seguridad: verificación, servicios con chat, reportes, bloqueos y bolsa ===== */
 /* BOLSA=false oculta el pago con saldo. Cambia TRANSFER y CONTACTO por tus datos reales. */
 const BOLSA=false;
-const TRANSFER='Aquí van tus datos de transferencia: banco, tipo y número de cuenta, RUT y correo (edítalos en el código: const TRANSFER).';
-const CONTACTO='contacto@fixa.cl';
+const TRANSFER='Santiago Pérez\nRUT 22.379.386-K\nScotiabank · Cuenta Corriente\nN° 991703683\nspgemiliano@gmail.com';
+const CONTACTO='spgemiliano@gmail.com';
 let chats={},myPriv=null,tbRaw=[],rsp={},adm={},revRaw=[],done=new Set(),blk=[],myVer=null,vers=[],myBol=null,bols=[],reps=[],didv={},myDid=null,volvioVer=false,shPrev='',shCur='',trKey=null,solCtx=null,repCtx=null,ofpCtx=null,bolMode='rec',vf={},vFiles={};
 const dat=d=>{try{return d&&typeof d.data==='function'?d.data()||null:null}catch(e){return null}};
 const isVer=id=>!!(adm.verificados||{})[id]||!!didv[id];
