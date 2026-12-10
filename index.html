@@ -298,9 +298,9 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 .cin button{width:48px;height:48px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center}
 .res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
 </style>
-<button class="fab" data-act="bot" aria-label="Abrir asistente para tomar hora"><span class="av"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="5" fill="#0c1511"/><circle cx="9.5" cy="13" r="1.6" fill="#d4f75c"/><circle cx="14.5" cy="13" r="1.6" fill="#d4f75c"/><path d="M12 7V4" stroke="#0c1511" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.5" r="1.5" fill="#0c1511"/></svg></span>Hora</button>
+<button class="fab" data-act="bot" aria-label="Abrir Fixy, el asistente"><span class="av"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="5" fill="#0c1511"/><circle cx="9.5" cy="13" r="1.6" fill="#d4f75c"/><circle cx="14.5" cy="13" r="1.6" fill="#d4f75c"/><path d="M12 7V4" stroke="#0c1511" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.5" r="1.5" fill="#0c1511"/></svg></span>Fixy</button>
 <div class="chat" id="chat" role="dialog" aria-modal="true" aria-label="Asistente Fixy">
-  <div class="ch"><span class="av"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="5" fill="#0c1511"/><circle cx="9.5" cy="13" r="1.6" fill="#d4f75c"/><circle cx="14.5" cy="13" r="1.6" fill="#d4f75c"/><path d="M12 7V4" stroke="#0c1511" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.5" r="1.5" fill="#0c1511"/></svg></span><div><b>Fixy</b><small>Asistente para tomar horas</small></div><button class="x" id="cX" aria-label="Cerrar chat">×</button></div>
+  <div class="ch"><span class="av"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="5" fill="#0c1511"/><circle cx="9.5" cy="13" r="1.6" fill="#d4f75c"/><circle cx="14.5" cy="13" r="1.6" fill="#d4f75c"/><path d="M12 7V4" stroke="#0c1511" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.5" r="1.5" fill="#0c1511"/></svg></span><div><b>Fixy</b><small>Asistente de Fixa</small></div><button class="x" id="cX" aria-label="Cerrar chat">×</button></div>
   <div class="msgs" id="msgs" aria-live="polite"></div>
   <div class="chips" id="chips"></div>
   <form class="cin" id="cForm"><input id="cIn" placeholder="Escribe aquí…" autocomplete="off" aria-label="Mensaje"><button aria-label="Enviar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
@@ -616,11 +616,25 @@ $('cForm').onsubmit=e=>{
   if(B.free)return pick(t,t);
   bub(t,'me');bub('Para esta parte toca una de las opciones de abajo.','bot');
 };
+/* Fixy con IA: responde preguntas usando Gemini desde el servidor (función fixyChat) */
+const AI={h:[]};
+const aiCands=()=>ofs.filter(o=>o._id!==me&&!o.ejemplo&&visible(o)&&!blk.includes(o._id)&&(!f.com||o.comuna===f.com||(o.cobertura||[]).includes(f.com)))
+  .sort((a,b)=>(isOn(b,'dst')-isOn(a,'dst'))||(isVer(b._id)-isVer(a._id))).slice(0,15)
+  .map(o=>{const v=avg(o._id);return{nombre:o.nombre||'',servicios:(o.servicios||[]).map(s=>CAT[s.cat]?.n).filter(Boolean).join(', '),comuna:o.comuna||'',verificado:isVer(o._id),nota:v?v.a.toFixed(1):'',top:isOn(o,'dst')}});
+const aiOpts=()=>{B.opts=[{l:'Tomar una hora',v:'__hora'}];B.free=true;B.cb=v=>v==='__hora'?askCat():aiTurn(v);
+  $('chips').innerHTML='<button type="button" data-i="0">Tomar una hora</button>';$('cIn').placeholder='Escribe tu pregunta…'};
+const menuBot=()=>ask('¿En qué te puedo ayudar? Toca "Tomar una hora" o escríbeme tu pregunta.',[{l:'Tomar una hora',v:'__hora'}],'Escribe tu pregunta…',v=>v==='__hora'?askCat():aiTurn(v));
+async function aiTurn(t){
+  AI.h.push({rol:'yo',texto:t});const ty=bub('• • •','bot typing');
+  try{const r=await firebase.app().functions('us-central1').httpsCallable('fixyChat')({mensajes:AI.h.slice(-12),comuna:f.com||'',vecinos:aiCands()});
+    const x=(r&&r.data&&r.data.texto)||'No tengo una respuesta para eso.';ty.remove();bub(x,'bot');AI.h.push({rol:'fixy',texto:x})}
+  catch(e){ty.remove();AI.h.pop();bub('No pude responder en este momento. Intenta de nuevo en unos minutos o toca "Tomar una hora".','bot')}
+  aiOpts()}
 const openBot=(pre,next)=>{if(!me){openLogin('Inicia sesión para pedir una hora con Fixy.');return}if(banGate())return;
   msgs.innerHTML='';B.d={...pre};if(!B.d.nom){const u=fa.currentUser;B.d.nom=(ofs.find(o=>o._id===me)||{}).nombre||(u&&u.displayName)||''}
   $('chat').classList.add('on');$('chips').innerHTML='';
-  bub('Hola, soy Fixy, el asistente de Fixa. Te ayudaré a agendar una hora con un prestador de tu comuna.','bot');
-  if(next)return next();B.d.cat?(B.d.prov?askDay():askCom()):askCat()};
+  AI.h=[];bub('Hola, soy Fixy, el asistente de Fixa. Puedo agendarte una hora con un vecino de tu comuna o responder tus dudas.','bot');
+  if(next)return next();B.d.cat?(B.d.prov?askDay():askCom()):menuBot()};
 $('cX').onclick=()=>$('chat').classList.remove('on');
 const askCat=()=>ask('¿Qué servicio necesitas?',CATS.map(c=>({l:c.n,v:c.k})),null,v=>{B.d.cat=v;askCom()});
 function askCom(){
