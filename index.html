@@ -1229,13 +1229,13 @@ wr.add(M(new T.TorusGeometry(.05,.025,8,14),STEEL,[0,-.06,0]));
  var shadow=M(new T.PlaneGeometry(1.6,1.6),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}),[0,.005,0]);shadow.rotation.x=-Math.PI/2;sc.add(shadow)}
 
 // ---------- Cañería con llave que gotea ----------
-const pipe=new T.Group();pipe.position.set(-1.25,0,-.2);sc.add(pipe);
+const pipe=new T.Group();pipe.position.set(-1.4,0,-.2);sc.add(pipe);
 pipe.add(M(new T.CylinderGeometry(.09,.09,1.25,16),STEEL,[0,.62,0]));
 pipe.add(M(new T.CylinderGeometry(.13,.13,.08,18),STEEL,[0,.04,0]));
 const elb=M(new T.TorusGeometry(.14,.09,12,16,Math.PI/2),STEEL,[.14,1.25,0]);elb.rotation.z=Math.PI/2;pipe.add(elb);
-const spout=M(new T.CylinderGeometry(.075,.075,.32,14),STEEL,[.42,1.39,0]);spout.rotation.z=Math.PI/2;pipe.add(spout);
-const nose=M(new T.CylinderGeometry(.075,.06,.14,14),STEEL,[.58,1.33,0]);pipe.add(nose);
-const valve=new T.Group();valve.position.set(.38,1.53,0);pipe.add(valve);
+const spout=M(new T.CylinderGeometry(.075,.075,.46,14),STEEL,[.37,1.39,0]);spout.rotation.z=Math.PI/2;pipe.add(spout);
+const nose=M(new T.CylinderGeometry(.08,.065,.16,14),STEEL,[.58,1.33,0]);pipe.add(nose);
+const valve=new T.Group();valve.position.set(.36,1.53,0);pipe.add(valve);
 valve.add(M(new T.CylinderGeometry(.02,.02,.1,8),STEEL,[0,-.04,0]));
 const wheel=M(new T.TorusGeometry(.1,.025,8,20),RED);wheel.rotation.x=Math.PI/2;valve.add(wheel);
 for(let i=0;i<2;i++){const sp=M(new T.BoxGeometry(.2,.02,.02),RED);sp.rotation.y=i*Math.PI/2;valve.add(sp)}
@@ -1266,7 +1266,7 @@ function start(a){act=a;at=0;if(a==='fix')say('¡Déjame arreglar esa fuga!',140
 const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);const lerp=(a,b,k)=>a+(b-a)*k;
 let blink=2,t0=performance.now(),last=t0,seen=true;
 new IntersectionObserver(es=>{seen=es[0].isIntersecting}).observe(box);
-const home=document.getElementById('vHome');const spoutTip=new T.Vector3(.58-1.25,1.25,-.2);
+const home=document.getElementById('vHome');const spoutTip=new T.Vector3(.58-1.4,1.25,-.2);
 function frame(now){requestAnimationFrame(frame);if(!seen||document.hidden||home.hidden){last=now;return}
  const dt=Math.min(.05,(now-last)/1000);last=now;const t=(now-t0)/1000;
  // pose base
