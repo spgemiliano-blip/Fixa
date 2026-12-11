@@ -787,7 +787,7 @@ document.addEventListener('input',e=>{if(e.target.matches('.ba input'))e.target.
 const evSt=ev=>ev.estado==='aprobado'?['✓ Aprobado por Fixa','ok']:ev.estado==='rechazado'?['Rechazado por Fixa','bad']:['En revisión por Fixa','wait'];
 const hashC=async(k,c)=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('fixa|'+k+'|'+c));return [...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')};
 const newCode=()=>String(1000+(crypto.getRandomValues(new Uint32Array(1))[0]%9000));
-async function giveCode(key){const c=newCode();await db.doc('codigos/'+me).set({...myCod,[key]:c});await setProv(key,{ch:await hashC(key,c)});return c}
+async function giveCode(j){const c=newCode();await db.doc('codigos/'+me).set({...myCod,[j.key]:c});await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,ch:await hashC(j.key,c)},{merge:true});return c}
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const nomOf=id=>ofs.find(o=>o._id===id)?.nombre||'Vecino';
 const shOn=k=>$('ov').classList.contains('on')&&!document.querySelector(`[data-sh="${k}"]`).hidden;
@@ -979,7 +979,7 @@ function openTrab(k){trKey=k;evForm=null;openSh('trab');drawTrab()}
 /* Código de llegada: el trabajador lo tiene, el cliente lo escribe al encontrarse */
 function codeBox(j,P,open){
   if(!open||(j.pe!=='aceptado'&&j.pe!=='terminado'))return'';
-  const ch=((rsp[j.prov]||{}).t||{})[j.key]?.ch,c=myCod[j.key];
+  const ch=(chats[j.key]||{}).ch,c=myCod[j.key];
   if(j.llegada)return `<div class="note" style="margin:12px 0 0;background:#d6f5e4;color:#0a6b43"><b>✓ Llegada verificada con código</b> el ${esc(fdate(j.llegada))}. ${P?'El cliente confirmó que eres tú.':'Es la persona correcta.'}</div>`;
   if(P)return ch&&c?`<div class="evb"><b>🔐 Tu código de llegada</b><div class="code">${esc(c)}</div><small style="color:var(--mut)">Díselo al cliente cuando llegues al punto de encuentro. Él lo escribirá en su app para confirmar que eres tú. No lo envíes por chat.</small></div>`
     :`<div class="evb"><b>🔐 Código de llegada</b><small style="color:var(--mut)">Genera tu código para que el cliente confirme que eres tú al llegar.</small><button class="btn alt" data-act="codgen">Generar código</button></div>`;
@@ -1011,7 +1011,7 @@ $('shTrab').addEventListener('change',async e=>{const t=e.target;if(t.id!=='evA'
   for(const fl of [...t.files].slice(0,3-L.length)){try{L.push(await shrinkTo(fl,640,.55))}catch(x){evErr='Una foto no se pudo leer.'}}drawTrab()});
 $('shTrab').addEventListener('click',e=>{const i=e.target.dataset.ea??e.target.dataset.ed;if(i==null)return;const n=$('evN');if(n)evF.n=n.value;(e.target.dataset.ea!=null?evF.a:evF.d).splice(+i,1);drawTrab()});
 $('shTrab').addEventListener('submit',async e=>{if(e.target.id!=='fCod')return;e.preventDefault();const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;
-  const v=($('codIn').value||'').replace(/\D/g,''),ch=((rsp[j.prov]||{}).t||{})[j.key]?.ch;if(v.length!==4||!ch)return;
+  const v=($('codIn').value||'').replace(/\D/g,''),ch=(chats[j.key]||{}).ch;if(v.length!==4||!ch)return;
   if(await hashC(j.key,v)===ch){try{await setCli(j.id,{llegada:today()})}catch(x){}}else{codTry[j.key]=(codTry[j.key]||0)+1;drawTrab()}});
 function drawTrab(){
   const box=$('shTrab'),j=jobs().find(x=>x.key===trKey);
@@ -1191,11 +1191,11 @@ document.addEventListener('click',async e=>{
     try{await db.doc('evidencias/'+j.key).set({prov:me,cli:j._cli,cat:j.cat,antes:evF.a,despues:evF.d,nota:evF.n.trim().slice(0,250),estado:'revision',f:today(),nomP:nomOf(me)});
       await setProv(j.key,{e:'terminado'});evForm=null;evF={a:[],d:[],n:''};drawTrab()}
     catch(x){evErr='No se pudo enviar. Revisa tu conexión o quita una foto.';b.disabled=false;drawTrab()}}
-  else if(a==='codgen'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;b.disabled=true;try{await giveCode(j.key)}catch(x){b.disabled=false}}
+  else if(a==='codgen'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;b.disabled=true;try{await giveCode(j)}catch(x){b.disabled=false}}
   else if(a==='eap'||a==='erj'){if(!owner)return;const ev=evRev.find(x=>x._id===b.dataset.id);if(!ev)return;b.disabled=true;
     try{if(a==='eap'){await db.doc('evidencias/'+ev._id).update({estado:'aprobado',fa:today(),motivo:''});await setAdm({ev:{...(adm.ev||{}),[ev.prov]:+((adm.ev||{})[ev.prov]||0)+1}})}
       else{const m=($('erm-'+CSS.escape(ev._id))||{}).value||'';await db.doc('evidencias/'+ev._id).update({estado:'rechazado',motivo:m.trim().slice(0,150)})}}catch(x){b.disabled=false}}
-  else if(a==='tacc'||a==='trech'||a==='tterm'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;b.disabled=true;try{await setProv(j.key,{e:a==='tacc'?'aceptado':a==='trech'?'rechazado':'terminado'});if(a==='tacc'){await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,tel:(myPriv||{}).telefono||''},{merge:true});try{await giveCode(j.key)}catch(x){}}}catch(x){b.disabled=false}}
+  else if(a==='tacc'||a==='trech'||a==='tterm'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;b.disabled=true;try{await setProv(j.key,{e:a==='tacc'?'aceptado':a==='trech'?'rechazado':'terminado'});if(a==='tacc'){await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,tel:(myPriv||{}).telefono||''},{merge:true});try{await giveCode(j)}catch(x){}}}catch(x){b.disabled=false}}
   else if(a==='tcanc'||a==='tconf'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;b.disabled=true;try{await setCli(j.id,{estado:a==='tcanc'?'cancelado':'confirmado',...(a==='tconf'?{hecho:today()}:{})});if(a==='tconf'){done.add(me+'>'+j.prov);openRev(j.prov)}}catch(x){b.disabled=false}}
   else if(a==='calif'){openRev(b.dataset.id)}
   else if(a==='crec'||a==='cret'){const k=a==='crec'?'rec':'ret',cur=myBol||{};try{await db.doc('bolsa/'+me).set({rec:cur.rec||[],ret:cur.ret||[],[k]:(cur[k]||[]).filter(r=>r.id!==b.dataset.id)})}catch(x){}}
