@@ -80,6 +80,28 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Evidencia de trabajos (fotos antes/después). Las aprobadas son públicas;
+    // el resto solo lo ven el vecino, el cliente y el administrador. Solo el administrador aprueba.
+    match /evidencias/{id} {
+      allow read: if resource.data.estado == 'aprobado'
+        || (signed() && (resource.data.prov == request.auth.uid || resource.data.cli == request.auth.uid))
+        || isAdmin();
+      allow create: if signed() && !banned()
+        && request.resource.data.prov == request.auth.uid
+        && request.resource.data.estado == 'revision';
+      allow update: if isAdmin()
+        || (signed() && !banned()
+            && resource.data.prov == request.auth.uid
+            && resource.data.estado != 'aprobado'
+            && request.resource.data.prov == resource.data.prov
+            && request.resource.data.cli == resource.data.cli
+            && request.resource.data.estado == 'revision');
+      allow delete: if isAdmin();
+    }
+
+    // Códigos de llegada: solo los ve el trabajador que los generó
+    match /codigos/{uid} { allow read, write: if isMe(uid); }
+
     // Datos privados de cada usuario
     match /privado/{uid} { allow read, write: if isMe(uid); }
     match /prefs/{uid}   { allow read, write: if isMe(uid); }
