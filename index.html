@@ -347,7 +347,12 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 <script>
 {
 /* ===== Firebase: proyecto Fixa ===== */
-const firebaseConfig={apiKey:"AIzaSyDschlveGtzg4u0hx7nQQWRpqWdmmMxGxQ",authDomain:"fixa-42cbb.firebaseapp.com",projectId:"fixa-42cbb",storageBucket:"fixa-42cbb.firebasestorage.app",messagingSenderId:"24868083084",appId:"1:24868083084:web:655c38beb19d22d31832a9",measurementId:"G-MRYPHS6P1F"};
+/* Ambientes: fixaapp.cl usa la base real (Prod); cualquier otro sitio usa la base de prueba (QA). */
+const CFG_PROD={apiKey:"AIzaSyDschlveGtzg4u0hx7nQQWRpqWdmmMxGxQ",authDomain:"fixa-42cbb.firebaseapp.com",projectId:"fixa-42cbb",storageBucket:"fixa-42cbb.firebasestorage.app",messagingSenderId:"24868083084",appId:"1:24868083084:web:655c38beb19d22d31832a9",measurementId:"G-MRYPHS6P1F"};
+const CFG_QA={apiKey:"AIzaSyAvF74b1SFmDPd0xGWEtB8wRqgg7raU_Tg",authDomain:"fixa-813d7.firebaseapp.com",projectId:"fixa-813d7",storageBucket:"fixa-813d7.firebasestorage.app",messagingSenderId:"763194485449",appId:"1:763194485449:web:1a9fd2c72d49f2a40f7b18"};
+const ES_PROD=/^(www\.)?fixaapp\.cl$/.test(location.hostname);
+const firebaseConfig=ES_PROD?CFG_PROD:CFG_QA;
+if(!ES_PROD)document.addEventListener("DOMContentLoaded",()=>{const b=document.createElement("div");b.textContent="MODO PRUEBA · datos de prueba, no es la app real";b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99;background:#D92B3A;color:#fff;font:800 12px/1 system-ui;text-align:center;padding:5px 0;letter-spacing:.04em;pointer-events:none";document.body.appendChild(b)});
 firebase.initializeApp(firebaseConfig);
 const fa=firebase.auth(),fs=firebase.firestore();
 fs.settings({ignoreUndefinedProperties:true});
