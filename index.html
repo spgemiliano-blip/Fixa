@@ -79,6 +79,22 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 .cat:hover .ic img{transform:translateY(-2px) rotate(-4deg)}.cat:active .ic img{transform:scale(.9)}
 .cat[aria-pressed=true] .ic img{animation:icb .55s ease}@keyframes icb{30%{transform:translateY(-8px) rotate(6deg) scale(1.1)}60%{transform:translateY(0) scale(.95)}}
 .promo.cpromo{background:linear-gradient(135deg,#2c7a52,#143A2C)}
+.fxs{display:inline-flex;align-items:center;gap:3px;font-weight:800;font-size:11.5px;border-radius:999px;padding:1px 8px;background:#e3f2ea;color:#0a6b43}
+.fxs.l3{background:#0c1511;color:var(--lime)}.fxs.l0{background:var(--sf2);color:var(--mut)}
+.conf{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center;background:var(--sf2);border-radius:20px;padding:14px;margin:12px 0}
+.ring{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--acc) calc(var(--v)*1%),var(--line) 0)}
+.ring b{width:60px;height:60px;border-radius:50%;background:var(--sf);display:grid;place-items:center;font-size:22px;line-height:1}.ring small{display:block;font-size:9.5px;color:var(--mut);font-weight:700}
+.conf ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-size:12.5px}.conf li{display:flex;justify-content:space-between;gap:8px;color:var(--mut)}.conf li b{color:var(--ink)}
+.ba{position:relative;aspect-ratio:4/3;border-radius:18px;overflow:hidden;background:var(--sf2);--p:50%;user-select:none}
+.ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ba .aft{clip-path:inset(0 0 0 var(--p))}
+.ba::after{content:"";position:absolute;top:0;bottom:0;left:var(--p);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 8px #0006;pointer-events:none}
+.ba input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.ba .lb{position:absolute;top:8px;font-size:11px;font-weight:800;background:#0c1511bb;color:#fff;border-radius:999px;padding:2px 9px;pointer-events:none}
+.ba .lb.a{left:8px}.ba .lb.d{right:8px}
+.evb{display:grid;gap:10px;background:var(--sf);border-radius:20px;padding:14px;box-shadow:0 1px 0 var(--line);margin-top:12px}
+.evth{display:flex;gap:6px;overflow-x:auto}.evth img{width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none}
+.code{font-size:34px;font-weight:800;letter-spacing:.3em;text-align:center;background:#0c1511;color:var(--lime);border-radius:16px;padding:10px 0 10px .3em}
+.codin{display:flex;gap:8px}.codin input{flex:1;font-size:24px;font-weight:800;letter-spacing:.3em;text-align:center;min-height:52px;border-radius:14px;border:2px solid var(--line);background:var(--sf)}
 </style>
 <section id="vHome">
   <header class="hd">
@@ -265,7 +281,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
       <div class="two loc2"><label>Región<select id="oReg" required></select></label><label>Comuna<select id="oCom" required></select></label></div>
       <div><b style="font-size:13px">Servicios y precio desde</b><div class="svc" id="oSvc" style="margin-top:6px"></div></div>
       <div><b style="font-size:13px">Otras comunas que cubres</b><div class="cov" id="oCov" style="margin-top:6px"></div></div>
-      <div><b style="font-size:13px">Fotos de tus trabajos (hasta 3)</b><div class="ph" id="oPh" style="margin:6px 0"></div><input type="file" id="oFile" accept="image/jpeg,image/png,image/webp" multiple style="font-size:14px"></div>
+      <div><b style="font-size:13px">Fotos de tus trabajos o productos (hasta 6)</b><div class="ph" id="oPh" style="margin:6px 0"></div><input type="file" id="oFile" accept="image/jpeg,image/png,image/webp" multiple style="font-size:14px"></div>
       <label>Sobre ti<textarea id="oDes" rows="3" maxlength="400" placeholder="Experiencia, herramientas, etc."></textarea></label>
       <label>Disponibilidad<input id="oDis" maxlength="80" placeholder="Ej: lunes a sábado, 9 a 18 h"></label>
       <label class="chk"><input type="checkbox" id="oLeg"><span>Acepto los <button type="button" class="lnk" data-act="legal" style="min-height:0;padding:0;font-size:13px">términos y la política de privacidad</button></span></label>
@@ -385,6 +401,7 @@ const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMon
 const fdate=s=>String(s||'').slice(0,10).split('-').reverse().join('/');
 const wa=(t,msg)=>{let d=String(t||'').replace(/\D/g,'');if(d.length===9)d='56'+d;if(d.length===8)d='569'+d;return d.length>=10?'https://wa.me/'+d+'?text='+encodeURIComponent(msg):''};
 let ofs=[],pes=[],revs={},myRev={},db=null,user=null,me=null,owner=false,fotos=[],detId=null,rVal=0;
+let evs={},evRev=[],evPub={},myCod={},codTry={},evForm=null,evErr='';
 const f={reg:'',com:'',cat:'',q:''};
 try{Object.assign(f,JSON.parse(localStorage.getItem('mv2')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('mv2',JSON.stringify({reg:f.reg,com:f.com,cat:f.cat}))}catch(e){}};
@@ -461,7 +478,7 @@ function pcard(o){
   const c=CAT[(o.servicios||[])[0]?.cat]||CATS[0],ph=(o.fotos||[]).filter(okImg)[0],av=avg(o._id),mp=minP(o);
   return `<button class="pc${isOn(o,'dst')?' dst':''}" data-act="det" data-id="${esc(o._id)}">${ph?`<img class="th" src="${ph}" alt="">`:`<span class="th" style="background:${c.b}">${ico(c)}</span>`}
   <span style="display:grid;gap:3px;align-content:center"><span class="nm">${esc(o.nombre)}${o.ejemplo?'<span class="badge">EJEMPLO</span>':''}${vb(o)}${bdg(o)}</span>
-  <span class="meta">${av?`<span class="st">★ ${av.a.toFixed(1)} <i>(${av.n})</i></span>·`:'<span>Nuevo</span>·'}<span>${esc(o.comuna)}</span></span>
+  <span class="meta">${o.ejemplo?'':fxb(o._id)}${av?`<span class="st">★ ${av.a.toFixed(1)} <i>(${av.n})</i></span>·`:'<span>Nuevo</span>·'}<span>${esc(o.comuna)}</span></span>
   <span class="meta">${esc((o.servicios||[]).map(s=>CAT[s.cat]?.s).filter(Boolean).join(' · '))}</span>
   ${mp?`<span class="price">desde ${esc(clp(mp))}</span>`:''}</span></button>`;
 }
@@ -477,13 +494,16 @@ function rcard(p){
 }
 function drawDet(){
   const o=ofs.find(x=>x._id===detId);if(!o){closeSh();return}
-  const c=CAT[(o.servicios||[])[0]?.cat]||CATS[0],ph=(o.fotos||[]).filter(okImg).slice(0,3),av=avg(o._id),w=wa(o.telefono,'Hola, te vi en Fixa y quiero consultar por tus servicios.'),cov=(o.cobertura||[]).filter(x=>x!==o.comuna);
+  const c=CAT[(o.servicios||[])[0]?.cat]||CATS[0],ph=(o.fotos||[]).filter(okImg).slice(0,6),av=avg(o._id),w=wa(o.telefono,'Hola, te vi en Fixa y quiero consultar por tus servicios.'),cov=(o.cobertura||[]).filter(x=>x!==o.comuna);
   const l=(revs[o._id]||[]).slice().sort((a,b)=>String(b.f).localeCompare(String(a.f))),can=o._id!==me&&!o.ejemplo&&done.has(me+'>'+o._id);
   $('det').innerHTML=`${ph.length?`<div class="gal">${ph.map(s=>`<img src="${s}" alt="Trabajo de ${esc(o.nombre)}">`).join('')}</div>`:`<div class="ban" style="background:${c.b}">${ico(c)}</div>`}
   <div style="margin:14px 0 4px"><h2>${esc(o.nombre)}${o.ejemplo?'<span class="badge">EJEMPLO</span>':''}${vb(o)}${bdg(o)}</h2><div class="meta" style="font-size:14px">${av?`<span class="st">★ ${av.a.toFixed(1)} <i>(${av.n} reseña${av.n>1?'s':''})</i></span>·`:''}<span>${esc(o.comuna)}, ${esc(o.region)}</span></div></div>
   ${!o.ejemplo&&o._id!==me?`<button class="btn full" style="margin-top:10px" data-act="sol" data-id="${esc(o._id)}">Solicitar servicio</button>`:''}
   <button class="btn full" style="margin-top:8px;background:#0c1511" data-act="botp">Tomar hora con Fixy</button>
   <div class="note" style="margin:10px 0">${o.ejemplo?'Perfil de ejemplo: el contacto está desactivado.':(isVer(o._id)?'✓ Identidad verificada por Fixa. ':'Este vecino aún no verifica su identidad. ')+'Su teléfono se comparte solo cuando acepta tu solicitud.'}</div>
+  ${o.ejemplo?'':confHtml(o._id)}
+  ${(()=>{const L=evPub[o._id];if(o.ejemplo)return'';if(!L){loadPub(o._id);return''}if(!L.length)return'';
+    return `<h3 style="font-size:15px;margin:16px 0 8px">Trabajos verificados por Fixa <small style="color:var(--mut);font-weight:600">(${L.length})</small></h3><div style="display:grid;gap:12px">${L.slice(0,4).map(ev=>`<div>${baHtml(ev.antes[0],ev.despues[0])}<div style="font-size:13px;margin-top:6px"><b>${esc((CAT[ev.cat]||{}).n||'Servicio')}</b> · <span style="color:var(--mut)">${esc(fdate(ev.fa||ev.f))}</span>${ev.nota?`<div style="color:var(--mut)">${esc(ev.nota)}</div>`:''}</div></div>`).join('')}</div><small style="color:var(--mut);display:block;margin-top:6px">Desliza sobre la foto para comparar el antes y el después.</small>`})()}
   <h3 style="font-size:15px;margin:14px 0 8px">Servicios</h3><div class="tags">${(o.servicios||[]).filter(s=>CAT[s.cat]).map(s=>`<span class="tag">${esc(CAT[s.cat].n)}${+s.precio>0?` · <b>desde ${esc(clp(+s.precio))}</b>`:''}</span>`).join('')}</div>
   ${o.descripcion?`<h3 style="font-size:15px;margin:16px 0 4px">Sobre mí</h3><div style="font-size:14px">${esc(o.descripcion)}</div>`:''}
   ${o.disponibilidad?`<h3 style="font-size:15px;margin:16px 0 4px">Disponibilidad</h3><div style="font-size:14px">${esc(o.disponibilidad)}</div>`:''}
@@ -537,7 +557,7 @@ $('oReg').onchange=()=>fillO();
 const drawPh=()=>{$('oPh').innerHTML=fotos.map((s,i)=>`<img src="${s}" alt="Foto ${i+1}, tocar para quitar" data-i="${i}">`).join('')+(fotos.length?'<small style="align-self:center;color:var(--mut)">Toca una foto para quitarla</small>':'')};
 $('oPh').onclick=e=>{const i=e.target.dataset.i;if(i!=null){fotos.splice(+i,1);drawPh()}};
 const shrink=file=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.6))};im.onerror=no;im.src=u});
-$('oFile').onchange=async e=>{for(const fl of [...e.target.files].slice(0,3-fotos.length)){try{fotos.push(await shrink(fl))}catch(x){$('oErr').textContent='Una foto no se pudo leer.'}}e.target.value='';drawPh()};
+$('oFile').onchange=async e=>{for(const fl of [...e.target.files].slice(0,6-fotos.length)){try{fotos.push(await shrinkTo(fl,560,.55))}catch(x){$('oErr').textContent='Una foto no se pudo leer.'}}e.target.value='';drawPh()};
 function openOffer(){
   if(banGate())return;
   const o=ofs.find(x=>x._id===me)||{};
@@ -545,7 +565,7 @@ function openOffer(){
   $('oErr').textContent='';
   $('oNom').value=o.nombre||'';$('oTel').value=(myPriv||{}).telefono||'';$('oReg').value=o.region||f.reg||'';fillO(o.comuna||f.com,o.cobertura);
   for(const c of CATS){const s=(o.servicios||[]).find(x=>x.cat===c.k);document.querySelector(`#oSvc input[value="${c.k}"]`).checked=!!s||(!o.nombre&&f.cat===c.k);document.querySelector(`[data-p="${c.k}"]`).value=s&&s.precio?s.precio:''}
-  $('oDes').value=o.descripcion||'';$('oDis').value=o.disponibilidad||'';fotos=(o.fotos||[]).filter(okImg).slice(0,3);drawPh();
+  $('oDes').value=o.descripcion||'';$('oDis').value=o.disponibilidad||'';fotos=(o.fotos||[]).filter(okImg).slice(0,6);drawPh();
   $('oDel').hidden=!o.nombre;$('oTitle').textContent=o.nombre?'Edita tu perfil':'Ofrece tus servicios';$('oOk').textContent=o.nombre?'Guardar cambios':'Publicar perfil';
   openSh('offer');
 }
@@ -559,7 +579,7 @@ $('fOffer').onsubmit=async e=>{
   const com=$('oCom').value,cob=[...document.querySelectorAll('#oCov input:checked')].map(i=>i.value);
   const tel=$('oTel').value.trim(),doc={nombre:$('oNom').value.trim(),region:$('oReg').value,comuna:com,cobertura:[...new Set([com,...cob])],servicios,descripcion:$('oDes').value.trim(),disponibilidad:$('oDis').value.trim(),fotos,actualizado:today()};
   const prev=ofs.find(x=>x._id===me)||{};for(const k in PLANES)if(typeof prev[k]==='string')doc[k]=prev[k];
-  if(JSON.stringify(doc).length>240000){err.textContent='Las fotos pesan demasiado. Quita una.';return}
+  if(JSON.stringify(doc).length>420000){err.textContent='Las fotos pesan demasiado. Quita una.';return}
   $('oOk').disabled=true;
   try{await db.doc('privado/'+me).set({telefono:tel},{merge:true});await db.doc('ofertas/'+me).set(doc);closeSh();document.querySelector('.nav [data-tab=vMe]').click()}catch(x){err.textContent=errMsg(x)}
   $('oOk').disabled=false;
@@ -752,6 +772,22 @@ let chats={},myPriv=null,tbRaw=[],rsp={},adm={},revRaw=[],done=new Set(),blk=[],
 const dat=d=>{try{return d&&typeof d.data==='function'?d.data()||null:null}catch(e){return null}};
 const isVer=id=>!!(adm.verificados||{})[id]||!!didv[id];
 const vb=o=>o&&isVer(o._id)?'<span class="badge ver">✓ VERIFICADO</span>':'';
+/* Puntaje Fixa: cuánto confía Fixa en cada vecino (0 a 100) */
+function fxScore(id){const o=ofs.find(x=>x._id===id)||{},av=avg(id),J=jobs().filter(j=>j.prov===id&&j.estado!=='cancelado');
+  const nDone=J.filter(j=>j.estado==='confirmado'||j.pe==='terminado').length,nEv=+((adm.ev||{})[id]||0),nLl=J.filter(j=>j.llegada).length;
+  const parts=[['Identidad verificada',isVer(id)?25:0,25],['Calificación de clientes',av?Math.round(av.a/5*25*Math.min(av.n,5)/5):0,25],
+   ['Trabajos aprobados por Fixa',Math.round(Math.min(nEv,5)/5*20),20],['Servicios terminados',Math.round(Math.min(nDone,10)/10*15),15],
+   ['Llegadas con código',Math.round(Math.min(nLl,5)/5*10),10],['Perfil completo',((o.fotos||[]).length>=2&&(o.descripcion||'').length>=20)?5:0,5]];
+  const p=parts.reduce((a,x)=>a+x[1],0),l=p>=85?3:p>=65?2:p>=40?1:0;
+  return{p,parts,l,lvl:['Nuevo en Fixa','Confiable','Muy confiable','Top Fixa'][l],nEv,nDone,nLl}}
+const fxb=id=>{const s=fxScore(id);return `<span class="fxs l${s.l}" title="Puntaje de confianza Fixa">🛡 ${s.p}</span>`};
+const confHtml=id=>{const s=fxScore(id);return `<div class="conf"><div class="ring" style="--v:${s.p}"><b>${s.p}<small>de 100</small></b></div><div><b style="font-size:16px">${s.l===3?'🏆 ':''}${esc(s.lvl)}</b><div style="font-size:12.5px;color:var(--mut)">Confianza Fixa: lo calcula Fixa con datos reales de la app.</div><ul>${s.parts.map(([n,v,m])=>`<li><span>${v>=m?'✓':v>0?'◐':'○'} ${esc(n)}</span><b>${v}/${m}</b></li>`).join('')}</ul></div></div>`};
+const baHtml=(a,d)=>okImg(a)&&okImg(d)?`<div class="ba"><img src="${a}" alt="Antes"><img class="aft" src="${d}" alt="Después"><span class="lb a">Antes</span><span class="lb d">Después</span><input type="range" min="0" max="100" value="50" aria-label="Desliza para comparar antes y después"></div>`:'';
+document.addEventListener('input',e=>{if(e.target.matches('.ba input'))e.target.parentNode.style.setProperty('--p',e.target.value+'%')});
+const evSt=ev=>ev.estado==='aprobado'?['✓ Aprobado por Fixa','ok']:ev.estado==='rechazado'?['Rechazado por Fixa','bad']:['En revisión por Fixa','wait'];
+const hashC=async(k,c)=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('fixa|'+k+'|'+c));return [...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')};
+const newCode=()=>String(1000+(crypto.getRandomValues(new Uint32Array(1))[0]%9000));
+async function giveCode(key){const c=newCode();await db.doc('codigos/'+me).set({...myCod,[key]:c});await setProv(key,{ch:await hashC(key,c)});return c}
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const nomOf=id=>ofs.find(o=>o._id===id)?.nombre||'Vecino';
 const shOn=k=>$('ov').classList.contains('on')&&!document.querySelector(`[data-sh="${k}"]`).hidden;
@@ -836,6 +872,7 @@ function renderAdm(){
   out.push(`<div class="sbox"><b>Retiros por pagar (${pt.length})</b>${pt.map(r=>`<div class="res"><span>${esc(nomOf(r.u))} · <b>${esc(clp(+r.m))}</b><br><small style="color:var(--mut)">${esc(r.datos||'')}</small></span><button class="btn" data-act="aret" data-u="${esc(r.u)}" data-id="${esc(r.id)}">Pagado</button></div>`).join('')}</div>`);
   const R=reps.flatMap(d=>(d.items||[]).map(x=>({...x,by:d._id}))).sort((a,b)=>String(b.f).localeCompare(String(a.f))).slice(0,30);
   out.push(`<div class="sbox"><b>Reportes (${R.length})</b>${R.map(x=>`<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px"><b>${esc(x.m)}</b> · ${esc(x.tipo)}: ${esc(x.nom||'')}<br><small style="color:var(--mut)">De ${esc(nomOf(x.by))} · ${esc(fdate(x.f))}</small>${x.t?`<div>${esc(x.t)}</div>`:''}</div>`).join('')}</div>`);
+  out.push(`<div class="sbox"><b>Evidencias por revisar (${evRev.length})</b><small style="color:var(--mut)">Aprueba solo si se ve claramente que el trabajo quedó bien. Las aprobadas suben el puntaje del vecino y aparecen en su perfil.</small>${evRev.map(ev=>`<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px"><b>${esc(ev.nomP||nomOf(ev.prov))} · ${esc((CAT[ev.cat]||{}).n||'')}</b><small style="color:var(--mut)">Cliente: ${esc(nomOf(ev.cli))} · ${esc(fdate(ev.f))}</small>${baHtml((ev.antes||[])[0],(ev.despues||[])[0])}<div class="evth">${[...(ev.antes||[]),...(ev.despues||[])].filter(okImg).map(s=>`<img src="${s}" alt="">`).join('')}</div>${ev.nota?`<div style="font-size:14px">${esc(ev.nota)}</div>`:''}<input id="erm-${esc(ev._id)}" maxlength="150" placeholder="Motivo si la rechazas (opcional)"><div class="rowb"><button class="btn" style="flex:1" data-act="eap" data-id="${esc(ev._id)}">Aprobar</button><button class="btn alt" style="flex:1" data-act="erj" data-id="${esc(ev._id)}">Rechazar</button></div></div>`).join('')}</div>`);
   const V=Object.keys(adm.verificados||{});
   out.push(`<div class="sbox"><b>Verificados (${V.length})</b>${V.map(u=>`<div class="res"><span>${esc(nomOf(u))}</span><button class="lnk" data-act="qver" data-id="${esc(u)}">Quitar</button></div>`).join('')}</div>`);
   $('meAdm').innerHTML=out.join('');
@@ -938,7 +975,44 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
 /* servicio: estado, chat y acciones */
 const recLink=(j,o)=>'https://wa.me/?text='+encodeURIComponent(`Te recomiendo a ${o?o.nombre:'este vecino'} para ${((CAT[j.cat]||{}).n||'servicios del hogar').toLowerCase()}${o&&o.comuna?' en '+o.comuna:''}. Me hizo un muy buen trabajo. Lo encuentras en Fixa: https://fixaapp.cl`);
 const openRev=id=>{revOk=null;detId=id;rVal=myRev[id]?.e||0;rTxtDraft=null;openSh('det');drawDet();setTimeout(()=>{const f=$('fRev');if(f)f.scrollIntoView({behavior:'smooth',block:'center'})},120)};
-function openTrab(k){trKey=k;openSh('trab');drawTrab()}
+function openTrab(k){trKey=k;evForm=null;openSh('trab');drawTrab()}
+/* Código de llegada: el trabajador lo tiene, el cliente lo escribe al encontrarse */
+function codeBox(j,P,open){
+  if(!open||(j.pe!=='aceptado'&&j.pe!=='terminado'))return'';
+  const ch=((rsp[j.prov]||{}).t||{})[j.key]?.ch,c=myCod[j.key];
+  if(j.llegada)return `<div class="note" style="margin:12px 0 0;background:#d6f5e4;color:#0a6b43"><b>✓ Llegada verificada con código</b> el ${esc(fdate(j.llegada))}. ${P?'El cliente confirmó que eres tú.':'Es la persona correcta.'}</div>`;
+  if(P)return ch&&c?`<div class="evb"><b>🔐 Tu código de llegada</b><div class="code">${esc(c)}</div><small style="color:var(--mut)">Díselo al cliente cuando llegues al punto de encuentro. Él lo escribirá en su app para confirmar que eres tú. No lo envíes por chat.</small></div>`
+    :`<div class="evb"><b>🔐 Código de llegada</b><small style="color:var(--mut)">Genera tu código para que el cliente confirme que eres tú al llegar.</small><button class="btn alt" data-act="codgen">Generar código</button></div>`;
+  if(!ch)return `<div class="note" style="margin:12px 0 0">🔐 Cuando ${esc(nomOf(j.prov))} genere su código de llegada, podrás verificarlo aquí al encontrarse.</div>`;
+  const n=codTry[j.key]||0;
+  return `<div class="evb"><b>🔐 Verifica la llegada</b><small style="color:var(--mut)">Cuando llegue, pídele su código de 4 números y escríbelo aquí. <b>Si no coincide, no lo dejes entrar</b> y repórtalo.</small>${n>=5?'<div class="stt bad">Demasiados intentos. Escríbenos con "Reportar un problema".</div>':`<form class="codin" id="fCod"><input id="codIn" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" aria-label="Código de llegada" placeholder="····"><button class="btn">Verificar</button></form>${n?`<small class="stt bad">Código incorrecto (${n} de 5 intentos)</small>`:''}`}</div>`;
+}
+/* Evidencia del trabajo: fotos antes y después que Fixa aprueba */
+function evFormHtml(){const F=evForm&&evF;return `<div class="evb"><b>Sube la evidencia del trabajo</b><small style="color:var(--mut)">Fotos claras del <b>antes</b> y el <b>después</b>, desde el mismo ángulo. Fixa las revisa: si se nota que quedó bien, se aprueban y aparecen en tu perfil.</small>
+  <div><b style="font-size:13px">Antes (1 a 3 fotos)</b><div class="evth" style="margin:6px 0">${evF.a.map((s,i)=>`<img src="${s}" alt="Antes ${i+1}" data-ea="${i}">`).join('')}</div><input type="file" id="evA" accept="image/*" multiple style="font-size:14px"></div>
+  <div><b style="font-size:13px">Después (1 a 3 fotos)</b><div class="evth" style="margin:6px 0">${evF.d.map((s,i)=>`<img src="${s}" alt="Después ${i+1}" data-ed="${i}">`).join('')}</div><input type="file" id="evD" accept="image/*" multiple style="font-size:14px"></div>
+  ${evF.a.length&&evF.d.length?baHtml(evF.a[0],evF.d[0]):''}
+  <textarea id="evN" rows="2" maxlength="250" placeholder="¿Qué hiciste? Ej: cambié la llave y sellé la fuga">${esc(evF.n||'')}</textarea>
+  ${evErr?`<small class="stt bad">${esc(evErr)}</small>`:''}
+  <div class="rowb"><button class="btn" style="flex:1" data-act="evsend">Enviar y marcar hecho</button><button class="btn alt" data-act="evcan">Cancelar</button></div></div>`}
+let evF={a:[],d:[],n:''};
+function evBox(j,P){const ev=evs[j.key];if(!ev)return'';const [l,k]=evSt(ev);
+  return `<div class="evb"><div class="rowb" style="justify-content:space-between"><b>Evidencia del trabajo</b><span class="stt ${k}">${esc(l)}</span></div>${baHtml(ev.antes[0],ev.despues[0])}
+  ${(ev.antes.length+ev.despues.length)>2?`<div class="evth">${[...ev.antes.map(s=>[s,'Antes']),...ev.despues.map(s=>[s,'Después'])].map(([s,t])=>`<img src="${s}" alt="${t}">`).join('')}</div>`:''}
+  ${ev.nota?`<div style="font-size:14px">${esc(ev.nota)}</div>`:''}
+  ${ev.estado==='rechazado'?`<small style="color:var(--mut)">${ev.motivo?'Motivo: '+esc(ev.motivo)+'. ':''}${P?'Sube fotos más claras para que Fixa lo apruebe.':''}</small>${P?'<button class="btn alt" data-act="evgo">Subir nueva evidencia</button>':''}`:''}
+  ${ev.estado==='revision'?`<small style="color:var(--mut)">${P?'Fixa revisará tus fotos pronto.':'Fixa está revisando que el trabajo haya quedado bien.'}</small>`:''}</div>`}
+async function loadPub(id){evPub[id]=evPub[id]||null;if(loadPub[id])return;loadPub[id]=1;
+  try{const s=await db.collection('evidencias').where('prov','==',id).where('estado','==','aprobado').limit(20).get();
+   evPub[id]=s.docs.map(d=>d.data()).filter(e=>e&&Array.isArray(e.antes)&&Array.isArray(e.despues)).sort((a,b)=>String(b.fa||b.f).localeCompare(String(a.fa||a.f)))}catch(x){evPub[id]=[]}
+  if(detId===id&&shOn('det'))drawDet()}
+$('shTrab').addEventListener('change',async e=>{const t=e.target;if(t.id!=='evA'&&t.id!=='evD')return;const L=t.id==='evA'?evF.a:evF.d;
+  const n=$('evN');if(n)evF.n=n.value;evErr='';
+  for(const fl of [...t.files].slice(0,3-L.length)){try{L.push(await shrinkTo(fl,640,.55))}catch(x){evErr='Una foto no se pudo leer.'}}drawTrab()});
+$('shTrab').addEventListener('click',e=>{const i=e.target.dataset.ea??e.target.dataset.ed;if(i==null)return;const n=$('evN');if(n)evF.n=n.value;(e.target.dataset.ea!=null?evF.a:evF.d).splice(+i,1);drawTrab()});
+$('shTrab').addEventListener('submit',async e=>{if(e.target.id!=='fCod')return;e.preventDefault();const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;
+  const v=($('codIn').value||'').replace(/\D/g,''),ch=((rsp[j.prov]||{}).t||{})[j.key]?.ch;if(v.length!==4||!ch)return;
+  if(await hashC(j.key,v)===ch){try{await setCli(j.id,{llegada:today()})}catch(x){}}else{codTry[j.key]=(codTry[j.key]||0)+1;drawTrab()}});
 function drawTrab(){
   const box=$('shTrab'),j=jobs().find(x=>x.key===trKey);
   if(!j){box.innerHTML='<h2>Enviando…</h2><p style="color:var(--mut)">Un momento.</p>';return}
@@ -949,12 +1023,12 @@ function drawTrab(){
   const btn=(a,t,cls)=>`<button class="btn ${cls||''}" style="flex:1" data-act="${a}">${t}</button>`;
   let act='';
   if(P&&open&&!j.pe)act=btn('tacc','Confirmar')+btn('trech','Rechazar','alt');
-  if(P&&open&&j.pe==='aceptado')act=btn('tterm','✅ Hecho');
+  if(P&&open&&j.pe==='aceptado')act=btn('evgo','✅ Hecho');
   if(!P&&open&&j.pe!=='terminado')act=btn('tcanc','Cancelar solicitud','alt');
   const mr=myRev[j.prov],nomP=o?o.nombre:nomOf(j.prov),fin=j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado');
   if(!P&&fin&&o&&!mr)act=`<button class="btn full" data-act="calif" data-id="${esc(j.prov)}">⭐ Califica a ${esc(nomP)}</button>`;
   if(!P&&fin&&mr)act=(mr.e>=4?`<a class="btn full" href="${esc(recLink(j,o))}" target="_blank" rel="noopener">📣 Recomendar a ${esc(nomP)}</a>`:'')+`<button class="btn alt full" style="margin-top:8px" data-act="calif" data-id="${esc(j.prov)}">Tu reseña: ${'★'.repeat(mr.e)} · Editar</button>`;
-  const hint=P&&open&&j.pe==='aceptado'?(isPast(j)?'⏰ Ya pasó la hora acordada. <b>Recuerda marcar como hecho tu trabajo cuando ya lo tengas listo.</b>':'Cuando termines el trabajo, toca <b>Hecho</b>. Así el cliente podrá calificarte.')
+  const hint=P&&open&&j.pe==='aceptado'?(isPast(j)?'⏰ Ya pasó la hora acordada. <b>Recuerda marcar como hecho tu trabajo cuando ya lo tengas listo.</b>':'Cuando termines, toca <b>Hecho</b> y sube fotos del antes y el después. Fixa las revisa y suman a tu puntaje de confianza.')
    :!P&&open&&j.pe==='aceptado'?'<b>Pendiente.</b> '+esc(nomP)+' marcará el trabajo como hecho cuando termine; luego podrás calificar el servicio.'
    :!P&&fin&&!mr?esc(nomP)+' marcó el trabajo como <b>hecho</b>. Te invitamos a calificar el servicio.':'';
   const pay=j.pago!=='bolsa'?'Directo entre vecinos':j.estado==='cancelado'||j.pe==='rechazado'?'Bolsa: el monto volvió al saldo':!valid?'Bolsa: saldo insuficiente, pago no válido':j.estado==='confirmado'?'Bolsa: '+clp(+j.monto)+' liberado':'Bolsa: '+clp(+j.monto)+' retenido hasta confirmar';
@@ -963,7 +1037,9 @@ function drawTrab(){
   <span class="stt ${k}">${esc(l)}</span>
   <div class="rq" style="margin-top:12px;font-size:14px">${j.cuando?`<div><b>Cuándo:</b> ${esc(j.cuando)}</div>`:''}${j.sector?`<div><b>Sector:</b> ${esc(j.sector)}</div>`:''}${j.detalle?`<div><b>Detalle:</b> ${esc(j.detalle)}</div>`:''}<div><b>Pago:</b> ${esc(pay)}</div></div>
   ${hint?`<div class="note" style="margin:12px 0 0">${hint}</div>`:''}
-  ${act?`<div class="rowb" style="margin-top:12px;flex-wrap:wrap">${act}</div>`:''}
+  ${codeBox(j,P,open)}
+  ${evForm===j.key?evFormHtml():act?`<div class="rowb" style="margin-top:12px;flex-wrap:wrap">${act}</div>`:''}
+  ${evBox(j,P)}
   ${talk?`<h3 style="font-size:15px;margin:16px 0 8px">Chat</h3><div class="cmsg" id="tMs">${ms.length?ms.map(m=>`<div class="bub ${m.w===mw?'me':'bot'}">${esc(m.t)}</div>`).join(''):'<small style="color:var(--mut)">Escribe para coordinar. Da tu dirección exacta solo aquí.</small>'}</div>
    <form id="fT" style="display:flex;gap:8px;margin-top:8px"><input id="tIn" maxlength="300" autocomplete="off" placeholder="Escribe un mensaje…" aria-label="Mensaje" style="flex:1;width:auto"><button class="btn">Enviar</button></form>
    ${w?`<div class="rowb" style="margin-top:10px"><a class="btn alt" style="flex:1" href="${esc(w)}" target="_blank" rel="noopener">Escribir por WhatsApp</a></div>`:''}`
@@ -1107,7 +1183,19 @@ document.addEventListener('click',async e=>{
   else if(a==='blk'){try{await setBlk([...new Set([...blk,b.dataset.id])]);closeSh()}catch(x){}}
   else if(a==='unblk'){try{await setBlk(blk.filter(u=>u!==b.dataset.id))}catch(x){}}
   else if(a==='qacc'||a==='qrech'){const j=jobs().find(x=>x.key===b.dataset.key);if(!j||j.prov!==me)return;b.disabled=true;b.textContent=a==='qacc'?'Confirmando…':'Rechazando…';try{await setProv(j.key,{e:a==='qacc'?'aceptado':'rechazado'});if(a==='qacc')await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,tel:(myPriv||{}).telefono||''},{merge:true})}catch(x){b.disabled=false;b.textContent='No se pudo'}}
-  else if(a==='tacc'||a==='trech'||a==='tterm'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;b.disabled=true;try{await setProv(j.key,{e:a==='tacc'?'aceptado':a==='trech'?'rechazado':'terminado'});if(a==='tacc')await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,tel:(myPriv||{}).telefono||''},{merge:true})}catch(x){b.disabled=false}}
+  else if(a==='evgo'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;evForm=j.key;evF={a:[],d:[],n:''};evErr='';drawTrab()}
+  else if(a==='evcan'){evForm=null;evErr='';drawTrab()}
+  else if(a==='evsend'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;evF.n=($('evN')||{}).value||'';
+    if(!evF.a.length||!evF.d.length){evErr='Sube al menos una foto del antes y una del después.';drawTrab();return}
+    b.disabled=true;b.textContent='Enviando…';
+    try{await db.doc('evidencias/'+j.key).set({prov:me,cli:j._cli,cat:j.cat,antes:evF.a,despues:evF.d,nota:evF.n.trim().slice(0,250),estado:'revision',f:today(),nomP:nomOf(me)});
+      await setProv(j.key,{e:'terminado'});evForm=null;evF={a:[],d:[],n:''};drawTrab()}
+    catch(x){evErr='No se pudo enviar. Revisa tu conexión o quita una foto.';b.disabled=false;drawTrab()}}
+  else if(a==='codgen'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;b.disabled=true;try{await giveCode(j.key)}catch(x){b.disabled=false}}
+  else if(a==='eap'||a==='erj'){if(!owner)return;const ev=evRev.find(x=>x._id===b.dataset.id);if(!ev)return;b.disabled=true;
+    try{if(a==='eap'){await db.doc('evidencias/'+ev._id).update({estado:'aprobado',fa:today(),motivo:''});await setAdm({ev:{...(adm.ev||{}),[ev.prov]:+((adm.ev||{})[ev.prov]||0)+1}})}
+      else{const m=($('erm-'+CSS.escape(ev._id))||{}).value||'';await db.doc('evidencias/'+ev._id).update({estado:'rechazado',motivo:m.trim().slice(0,150)})}}catch(x){b.disabled=false}}
+  else if(a==='tacc'||a==='trech'||a==='tterm'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;b.disabled=true;try{await setProv(j.key,{e:a==='tacc'?'aceptado':a==='trech'?'rechazado':'terminado'});if(a==='tacc'){await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,tel:(myPriv||{}).telefono||''},{merge:true});try{await giveCode(j.key)}catch(x){}}}catch(x){b.disabled=false}}
   else if(a==='tcanc'||a==='tconf'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;b.disabled=true;try{await setCli(j.id,{estado:a==='tcanc'?'cancelado':'confirmado',...(a==='tconf'?{hecho:today()}:{})});if(a==='tconf'){done.add(me+'>'+j.prov);openRev(j.prov)}}catch(x){b.disabled=false}}
   else if(a==='calif'){openRev(b.dataset.id)}
   else if(a==='crec'||a==='cret'){const k=a==='crec'?'rec':'ret',cur=myBol||{};try{await db.doc('bolsa/'+me).set({rec:cur.rec||[],ret:cur.ret||[],[k]:(cur[k]||[]).filter(r=>r.id!==b.dataset.id)})}catch(x){}}
@@ -1149,6 +1237,9 @@ render();
   db.doc('admin/estado').onSnapshot(d=>{adm=dat(d)||{};render()},()=>{});
   db.collection('verificaciones').where('verificado','==',true).limit(2000).onSnapshot(s=>{didv={};for(const d of s.docs)didv[d.id]=1;render()},()=>{});
   if(me)db.doc('verificaciones/'+me).onSnapshot(d=>{myDid=dat(d);render()},()=>{});
+  if(me){const evMine={cli:{},prov:{}};for(const f of ['cli','prov'])db.collection('evidencias').where(f,'==',me).limit(300).onSnapshot(s=>{evMine[f]={};for(const d of s.docs){const v=d.data();if(v&&Array.isArray(v.antes)&&Array.isArray(v.despues))evMine[f][d.id]=v}evs={...evMine.cli,...evMine.prov};if(shOn('trab'))drawTrab()},()=>{});
+    db.doc('codigos/'+me).onSnapshot(d=>{myCod=dat(d)||{};if(shOn('trab'))drawTrab()},()=>{})}
+  if(owner)db.collection('evidencias').where('estado','==','revision').limit(100).onSnapshot(s=>{evRev=s.docs.map(d=>({...d.data(),_id:d.id})).filter(e=>e.prov);render()},()=>{});
   if(new URLSearchParams(location.search).has('verificacion')){volvioVer=true;history.replaceState(null,'',location.pathname);const tb=document.querySelector('.nav [data-tab=vMe]');if(tb)tb.click();setTimeout(()=>{volvioVer=false;render()},45000)}
   db.collection('feed').limit(800).onSnapshot(s=>{feed=s.docs.map(d=>({...d.data(),_id:d.id}));renderFeed()},()=>{});
   if(me)db.doc('sanciones/'+me).onSnapshot(d=>{myBan=dat(d);render()},()=>{});
