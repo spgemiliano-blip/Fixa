@@ -279,7 +279,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
       <div class="two loc2"><label>Región<select id="oReg" required></select></label><label>Comuna<select id="oCom" required></select></label></div>
       <div><b style="font-size:13px">Servicios y precio desde</b><div class="svc" id="oSvc" style="margin-top:6px"></div></div>
       <div><b style="font-size:13px">Otras comunas que cubres</b><div class="cov" id="oCov" style="margin-top:6px"></div></div>
-      <div><b style="font-size:13px">Fotos de tus trabajos o productos (hasta 6)</b><div class="ph" id="oPh" style="margin:6px 0"></div><input type="file" id="oFile" accept="image/jpeg,image/png,image/webp" multiple style="font-size:14px"></div>
+      <div><b style="font-size:13px">Fotos de tus trabajos o productos (hasta 4)</b><div class="ph" id="oPh" style="margin:6px 0"></div><input type="file" id="oFile" accept="image/jpeg,image/png,image/webp" multiple style="font-size:14px"></div>
       <label>Sobre ti<textarea id="oDes" rows="3" maxlength="400" placeholder="Experiencia, herramientas, etc."></textarea></label>
       <label>Disponibilidad<input id="oDis" maxlength="80" placeholder="Ej: lunes a sábado, 9 a 18 h"></label>
       <label class="chk"><input type="checkbox" id="oLeg"><span>Acepto los <button type="button" class="lnk" data-act="legal" style="min-height:0;padding:0;font-size:13px">términos y la política de privacidad</button></span></label>
@@ -492,7 +492,7 @@ function rcard(p){
 }
 function drawDet(){
   const o=ofs.find(x=>x._id===detId);if(!o){closeSh();return}
-  const c=CAT[(o.servicios||[])[0]?.cat]||CATS[0],ph=(o.fotos||[]).filter(okImg).slice(0,6),av=avg(o._id),w=wa(o.telefono,'Hola, te vi en Fixa y quiero consultar por tus servicios.'),cov=(o.cobertura||[]).filter(x=>x!==o.comuna);
+  const c=CAT[(o.servicios||[])[0]?.cat]||CATS[0],ph=(o.fotos||[]).filter(okImg).slice(0,4),av=avg(o._id),w=wa(o.telefono,'Hola, te vi en Fixa y quiero consultar por tus servicios.'),cov=(o.cobertura||[]).filter(x=>x!==o.comuna);
   const l=(revs[o._id]||[]).slice().sort((a,b)=>String(b.f).localeCompare(String(a.f))),can=o._id!==me&&!o.ejemplo&&done.has(me+'>'+o._id);
   $('det').innerHTML=`${ph.length?`<div class="gal">${ph.map(s=>`<img src="${s}" alt="Trabajo de ${esc(o.nombre)}">`).join('')}</div>`:`<div class="ban" style="background:${c.b}">${ico(c)}</div>`}
   <div style="margin:14px 0 4px"><h2>${esc(o.nombre)}${o.ejemplo?'<span class="badge">EJEMPLO</span>':''}${vb(o)}${bdg(o)}</h2><div class="meta" style="font-size:14px">${av?`<span class="st">★ ${av.a.toFixed(1)} <i>(${av.n} reseña${av.n>1?'s':''})</i></span>·`:''}<span>${esc(o.comuna)}, ${esc(o.region)}</span></div></div>
@@ -555,7 +555,7 @@ $('oReg').onchange=()=>fillO();
 const drawPh=()=>{$('oPh').innerHTML=fotos.map((s,i)=>`<img src="${s}" alt="Foto ${i+1}, tocar para quitar" data-i="${i}">`).join('')+(fotos.length?'<small style="align-self:center;color:var(--mut)">Toca una foto para quitarla</small>':'')};
 $('oPh').onclick=e=>{const i=e.target.dataset.i;if(i!=null){fotos.splice(+i,1);drawPh()}};
 const shrink=file=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.6))};im.onerror=no;im.src=u});
-$('oFile').onchange=async e=>{for(const fl of [...e.target.files].slice(0,6-fotos.length)){try{fotos.push(await shrinkTo(fl,560,.55))}catch(x){$('oErr').textContent='Una foto no se pudo leer.'}}e.target.value='';drawPh()};
+$('oFile').onchange=async e=>{for(const fl of [...e.target.files].slice(0,4-fotos.length)){try{fotos.push(await shrinkTo(fl,560,.55))}catch(x){$('oErr').textContent='Una foto no se pudo leer.'}}e.target.value='';drawPh()};
 function openOffer(){
   if(banGate())return;
   const o=ofs.find(x=>x._id===me)||{};
@@ -563,7 +563,7 @@ function openOffer(){
   $('oErr').textContent='';
   $('oNom').value=o.nombre||'';$('oTel').value=(myPriv||{}).telefono||'';$('oReg').value=o.region||f.reg||'';fillO(o.comuna||f.com,o.cobertura);
   for(const c of CATS){const s=(o.servicios||[]).find(x=>x.cat===c.k);document.querySelector(`#oSvc input[value="${c.k}"]`).checked=!!s||(!o.nombre&&f.cat===c.k);document.querySelector(`[data-p="${c.k}"]`).value=s&&s.precio?s.precio:''}
-  $('oDes').value=o.descripcion||'';$('oDis').value=o.disponibilidad||'';fotos=(o.fotos||[]).filter(okImg).slice(0,6);drawPh();
+  $('oDes').value=o.descripcion||'';$('oDis').value=o.disponibilidad||'';fotos=(o.fotos||[]).filter(okImg).slice(0,4);drawPh();
   $('oDel').hidden=!o.nombre;$('oTitle').textContent=o.nombre?'Edita tu perfil':'Ofrece tus servicios';$('oOk').textContent=o.nombre?'Guardar cambios':'Publicar perfil';
   openSh('offer');
 }
