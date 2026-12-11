@@ -23,6 +23,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 
@@ -57,7 +58,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 .srch input{border:0;background:none;outline:0;flex:1;font-size:16px;min-height:50px}
 .sec{padding:20px 18px 0}.sec h2{font-size:19px;letter-spacing:-.01em;display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px}
 .sec h2 small{font-size:13px;color:var(--mut);font-weight:500}
-.promo{margin:16px 18px 0;border-radius:26px;padding:20px;background:linear-gradient(135deg,#24603F,#143A2C);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:8px;align-items:center;overflow:hidden;position:relative}
+.promo{margin:16px 18px 0;border-radius:26px;padding:20px;background:linear-gradient(135deg,#24603F,#143A2C);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:8px;align-items:center;overflow:hidden;position:relative}
 .promo h3{font-size:21px;letter-spacing:-.01em}.promo p{margin:6px 0 14px;color:#CFE0D6;font-size:13px}
 .promo button{border:0;border-radius:999px;background:var(--lime);color:#0c1511;font-weight:800;min-height:42px;padding:0 16px}
 .cgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 6px}
@@ -66,6 +67,14 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 .cat .ic svg{width:30px;height:30px}
 .cat[aria-pressed=true] .ic{background:var(--acc);transform:translateY(-2px)}.cat[aria-pressed=true] .ic svg *{stroke:#fff}
 .note{margin:14px 18px 0;background:var(--sf2);color:var(--mut);border-radius:14px;padding:10px 14px;font-size:13px}
+.promo .p3d{position:relative;align-self:stretch;min-height:170px;margin:-20px -20px -20px -10px}
+.promo .p3d>svg{position:absolute;right:20px;top:50%;width:108px;height:108px;margin-top:-54px;transition:opacity .4s}
+.promo .p3d canvas{position:absolute;inset:0;width:100%!important;height:100%!important;touch-action:manipulation;opacity:0;transition:opacity .6s}
+.promo .p3d.on canvas{opacity:1}.promo .p3d.on>svg{opacity:0}
+.fxbub{position:absolute;left:0;bottom:12px;max-width:118px;background:#FFF8EC;color:#143A2C;font-size:11.5px;font-weight:800;line-height:1.25;border-radius:12px 12px 12px 12px;padding:6px 9px;box-shadow:0 6px 16px #0005;opacity:0;transform:translateY(4px) scale(.9);transform-origin:bottom left;transition:.25s;pointer-events:none;z-index:2}
+.fxbub.on{opacity:1;transform:none}
+.fxhint{position:absolute;right:14px;bottom:12px;font-size:11px;font-weight:800;color:#0c1511;background:var(--lime);border-radius:999px;padding:2px 9px;opacity:0;pointer-events:none;z-index:2}
+.p3d.on .fxhint{opacity:1;animation:fxp 1.6s ease-in-out infinite}@keyframes fxp{50%{transform:scale(1.08)}}
 </style>
 <section id="vHome">
   <header class="hd">
@@ -75,7 +84,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
   <label class="srch"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Buscar servicio, nombre o comuna" aria-label="Buscar"></label>
   <div class="promo">
     <div><h3>¿Necesitas ayuda en tu hogar?</h3><p>Publica tu solicitud sin costo y los prestadores de tu comuna te contactarán.</p><button data-act="req">Publicar pedido</button></div>
-    <svg viewBox="0 0 108 108" aria-hidden="true"><circle cx="70" cy="34" r="22" fill="#EBCB8B" opacity=".9"/><path d="M14 62 L48 34 L82 62 V98 H14z" fill="#fff"/><path d="M8 64 L48 30 L88 64" fill="none" stroke="#0c1511" stroke-width="6" stroke-linejoin="round"/><rect x="40" y="70" width="16" height="28" rx="3" fill="#D92B3A"/><rect x="62" y="70" width="12" height="12" rx="2" fill="#E8F0EB"/><path d="M84 98 c-2-16 4-28 18-34 c0 16-6 28-18 34z" fill="#EBCB8B"/><path d="M0 98 c4-14 12-20 24-22 c-2 12-10 20-24 22z" fill="#9cc5ad"/></svg>
+    <div class="p3d" id="promo3d"><svg viewBox="0 0 108 108" aria-hidden="true"><circle cx="70" cy="34" r="22" fill="#EBCB8B" opacity=".9"/><path d="M14 62 L48 34 L82 62 V98 H14z" fill="#fff"/><path d="M8 64 L48 30 L88 64" fill="none" stroke="#0c1511" stroke-width="6" stroke-linejoin="round"/><rect x="40" y="70" width="16" height="28" rx="3" fill="#D92B3A"/><rect x="62" y="70" width="12" height="12" rx="2" fill="#E8F0EB"/><path d="M84 98 c-2-16 4-28 18-34 c0 16-6 28-18 34z" fill="#EBCB8B"/><path d="M0 98 c4-14 12-20 24-22 c-2 12-10 20-24 22z" fill="#9cc5ad"/></svg><span class="fxbub" id="fxBub" aria-live="polite"></span><span class="fxhint" id="fxHint">Tócame</span></div>
   </div>
   <div class="note" id="status">Cargando…</div>
   <button class="note alertj" id="alertJ" data-act="gome" hidden></button>
@@ -1141,6 +1150,160 @@ render();
   if(owner){db.collection('verif').limit(200).onSnapshot(s=>{vers=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{});db.collection('bolsa').limit(1000).onSnapshot(s=>{bols=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{});db.collection('reportes').limit(500).onSnapshot(s=>{reps=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{})}
 })();
 }
+</script>
+<script type="module">
+// Fixy, el maestro 3D de la tarjeta "Publicar pedido" (Three.js). Tócalo para que reaccione; toca la llave de agua para que la arregle.
+const box=document.getElementById('promo3d'),bub=document.getElementById('fxBub');
+if(box&&window.WebGLRenderingContext){try{
+const T=await import('three');
+const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');
+const R=new T.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.toneMapping=T.ACESFilmicToneMapping;R.outputColorSpace=T.SRGBColorSpace;
+box.appendChild(R.domElement);
+const sc=new T.Scene(),pm=new T.PMREMGenerator(R);sc.environment=pm.fromScene(new RoomEnvironment(),.04).texture;
+const cam=new T.PerspectiveCamera(30,1,.1,50);
+const kl=new T.DirectionalLight(0xfff0d8,2.2);kl.position.set(2,5,5);sc.add(kl);
+const rl=new T.DirectionalLight(0xa8ffd6,1.2);rl.position.set(-4,3,-3);sc.add(rl);
+
+const gl=(c,o={})=>new T.MeshPhysicalMaterial({color:c,roughness:.3,clearcoat:1,clearcoatRoughness:.12,...o});
+const SKIN=gl(0xF0BC92,{clearcoat:.3,roughness:.5}),HELM=gl(0xFFC21A,{roughness:.18}),VEST=gl(0xFF7A1A,{roughness:.35}),
+OVER=gl(0x1f6b4a),BOOT=gl(0x4a2e1a,{roughness:.4}),GLOVE=gl(0xE6B865,{roughness:.55,clearcoat:.2}),
+REFL=new T.MeshPhysicalMaterial({color:0xdfe6ea,metalness:1,roughness:.15}),STEEL=new T.MeshPhysicalMaterial({color:0xc9d2d8,metalness:1,roughness:.22}),
+BELT=gl(0x6b4226,{roughness:.5}),RED=gl(0xD92B3A,{roughness:.15,emissive:0x5a0008,emissiveIntensity:.4}),
+BLACK=gl(0x101512,{roughness:.1}),WHITE=gl(0xffffff,{roughness:.1}),MUST=gl(0x5a3a22,{roughness:.6,clearcoat:.2}),
+WATER=new T.MeshPhysicalMaterial({color:0x7cc8ff,roughness:.05,transmission:.4,transparent:true,opacity:.85}),
+GOLDS=new T.MeshBasicMaterial({color:0xFFE08A,toneMapped:false});
+
+function star(r,d){const k=r/12,sh=new T.Shape(),P=(x,y)=>[(x-12)*k,(12-y)*k];sh.moveTo(...P(12,0));
+ sh.bezierCurveTo(...P(13,7),...P(17,11),...P(24,12));sh.bezierCurveTo(...P(17,13),...P(13,17),...P(12,24));
+ sh.bezierCurveTo(...P(11,17),...P(7,13),...P(0,12));sh.bezierCurveTo(...P(7,11),...P(11,7),...P(12,0));
+ const g=new T.ExtrudeGeometry(sh,{depth:d,bevelEnabled:true,bevelThickness:d*.5,bevelSize:r*.06,bevelSegments:3,curveSegments:12});g.center();return g}
+const M=(g,m,p,s)=>{const o=new T.Mesh(g,m);if(p)o.position.set(...p);if(s)o.scale.set(...s);return o};
+
+// ---------- Personaje ----------
+const man=new T.Group();sc.add(man);
+const hips=new T.Group();hips.position.y=.95;man.add(hips);
+// Piernas y botas
+const legs=[];for(const sx of[-1,1]){const lg=new T.Group();lg.position.set(sx*.2,0,0);hips.add(lg);
+ lg.add(M(new T.CapsuleGeometry(.15,.35,6,14),OVER,[0,-.35,0]));lg.add(M(new T.SphereGeometry(.2,20,14),BOOT,[0,-.72,.07],[1,.6,1.35]));legs.push(lg)}
+// Torso
+const torso=new T.Group();hips.add(torso);
+torso.add(M(new T.CapsuleGeometry(.42,.42,8,24),OVER,[0,.38,0],[1,1,.85]));
+torso.add(M(new T.CylinderGeometry(.445,.43,.5,28,1,true),VEST,[0,.5,0],[1,1,.86]));
+for(const y of[.38,.6]){const st=M(new T.TorusGeometry(.445,.022,8,40),REFL,[0,y,0],[1,.86,1]);st.rotation.x=Math.PI/2;torso.add(st)}
+// Cinturón de herramientas
+const belt=M(new T.TorusGeometry(.43,.05,10,40),BELT,[0,.12,0]);belt.rotation.x=Math.PI/2;belt.scale.set(1,.86,1);torso.add(belt);
+for(const [x,z,r] of[[.3,.28,.6],[-.32,.26,-.6]]){const pc=M(new T.BoxGeometry(.16,.18,.08),BELT,[x,.02,z]);pc.rotation.y=r;torso.add(pc)}
+const hm=new T.Group();hm.position.set(.4,.05,.1);hm.rotation.z=.2;torso.add(hm);
+hm.add(M(new T.CylinderGeometry(.025,.025,.35,8),BELT,[0,-.1,0]));hm.add(M(new T.BoxGeometry(.18,.06,.06),STEEL,[0,.08,0]));
+// Cabeza
+const head=new T.Group();head.position.y=1.0;head.scale.setScalar(1.16);torso.add(head);
+head.add(M(new T.SphereGeometry(.42,40,30),SKIN,[0,.1,0]));
+for(const sx of[-1,1])head.add(M(new T.SphereGeometry(.09,14,10),SKIN,[sx*.41,.08,0],[.6,1,1]));
+head.add(M(new T.SphereGeometry(.085,18,12),gl(0xE8A57E,{clearcoat:.3,roughness:.45}),[0,.04,.42]));
+const eyes=[];for(const sx of[-1,1]){const e=new T.Group();e.position.set(sx*.15,.18,.36);head.add(e);
+ e.add(M(new T.SphereGeometry(.07,20,14),BLACK,null,[.85,1.15,.6]));e.add(M(new T.SphereGeometry(.022,10,8),WHITE,[.02,.03,.04]));eyes.push(e);
+ const br=M(new T.CapsuleGeometry(.022,.09,4,8),MUST,[sx*.15,.31,.36]);br.rotation.z=Math.PI/2+sx*.15;head.add(br);
+ const mu=M(new T.CapsuleGeometry(.055,.15,6,12),MUST,[sx*.1,-.05,.39]);mu.rotation.z=Math.PI/2-sx*.35;head.add(mu)}
+const mouth=M(new T.TorusGeometry(.06,.016,8,16,Math.PI),BLACK,[0,-.13,.39]);mouth.rotation.z=Math.PI;head.add(mouth);
+for(const sx of[-1,1]){const ck=M(new T.CircleGeometry(.055,18),new T.MeshBasicMaterial({color:0xFF8A8A,transparent:true,opacity:.45,toneMapped:false}),[sx*.26,.02,.35]);ck.rotation.y=sx*.6;head.add(ck)}
+// Casco
+const helm=new T.Group();helm.position.y=.26;head.add(helm);
+helm.add(M(new T.SphereGeometry(.47,40,20,0,Math.PI*2,0,Math.PI/2),HELM));
+helm.add(M(new T.CylinderGeometry(.56,.56,.04,40),HELM,[0,.01,.05],[1,1,1.08]));
+{const rg=M(new T.TorusGeometry(.46,.04,8,32,Math.PI),HELM);rg.rotation.y=Math.PI/2;helm.add(rg)}
+const hs=M(star(.14,.04),RED,[0,.24,.42]);hs.rotation.x=-.5;helm.add(hs);
+// Brazos (hombros)
+function arm(sx){const g=new T.Group();g.position.set(sx*.5,.62,0);torso.add(g);
+ g.add(M(new T.CapsuleGeometry(.12,.3,6,14),VEST,[0,-.22,0]));const hand=new T.Group();hand.position.y=-.48;g.add(hand);
+ hand.add(M(new T.SphereGeometry(.13,18,14),GLOVE));return{g,hand}}
+const AR=arm(-1),AL=arm(1);
+// Llave inglesa en la mano derecha
+const wr=new T.Group();AR.hand.add(wr);wr.rotation.x=Math.PI/2;
+wr.add(M(new T.BoxGeometry(.07,.42,.04),STEEL,[0,.18,0]));
+const jaw=M(new T.TorusGeometry(.08,.035,8,16,Math.PI*1.4),STEEL,[0,.43,0]);jaw.rotation.z=-Math.PI*.2;wr.add(jaw);
+wr.add(M(new T.TorusGeometry(.05,.025,8,14),STEEL,[0,-.06,0]));
+// Sombra
+{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);
+ g.addColorStop(0,'rgba(0,0,0,.45)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
+ var shadow=M(new T.PlaneGeometry(1.6,1.6),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}),[0,.005,0]);shadow.rotation.x=-Math.PI/2;sc.add(shadow)}
+
+// ---------- Cañería con llave que gotea ----------
+const pipe=new T.Group();pipe.position.set(-1.25,0,-.2);sc.add(pipe);
+pipe.add(M(new T.CylinderGeometry(.09,.09,1.25,16),STEEL,[0,.62,0]));
+pipe.add(M(new T.CylinderGeometry(.13,.13,.08,18),STEEL,[0,.04,0]));
+const elb=M(new T.TorusGeometry(.14,.09,12,16,Math.PI/2),STEEL,[.14,1.25,0]);elb.rotation.z=Math.PI/2;pipe.add(elb);
+const spout=M(new T.CylinderGeometry(.075,.075,.32,14),STEEL,[.42,1.39,0]);spout.rotation.z=Math.PI/2;pipe.add(spout);
+const nose=M(new T.CylinderGeometry(.075,.06,.14,14),STEEL,[.58,1.33,0]);pipe.add(nose);
+const valve=new T.Group();valve.position.set(.38,1.53,0);pipe.add(valve);
+valve.add(M(new T.CylinderGeometry(.02,.02,.1,8),STEEL,[0,-.04,0]));
+const wheel=M(new T.TorusGeometry(.1,.025,8,20),RED);wheel.rotation.x=Math.PI/2;valve.add(wheel);
+for(let i=0;i<2;i++){const sp=M(new T.BoxGeometry(.2,.02,.02),RED);sp.rotation.y=i*Math.PI/2;valve.add(sp)}
+const puddle=M(new T.CircleGeometry(.22,24),WATER,[.58,.01,0]);puddle.rotation.x=-Math.PI/2;pipe.add(puddle);
+const drops=[];const dG=new T.SphereGeometry(.045,12,10);
+// Chispas
+const sparks=[];const sG=star(.07,.015);
+function burst(p,n=8){for(let i=0;i<n;i++){const m=new T.Mesh(sG,GOLDS);m.position.copy(p);const a=Math.random()*Math.PI*2,v=1.2+Math.random()*1.4;
+ m.userData={v:new T.Vector3(Math.cos(a)*v,1.5+Math.random()*1.6,Math.sin(a)*.6),life:0};sc.add(m);sparks.push(m)}}
+
+// ---------- Cámara ----------
+function size(){const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.position.set(-.35,1.62,7.4);cam.lookAt(-.38,1.2,0);cam.updateProjectionMatrix()}
+size();addEventListener('resize',size);
+
+// ---------- Interacción ----------
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let look=new T.Vector2(0,0),act=null,at=0,leaking=true,nextDrop=0,fixedUntil=0,cyc=0,bubT=0;
+const say=(txt,ms=2200)=>{if(!bub)return;bub.textContent=txt;bub.classList.add('on');clearTimeout(bubT);bubT=setTimeout(()=>bub.classList.remove('on'),ms)};
+addEventListener('pointermove',e=>{const r=box.getBoundingClientRect();look.set(Math.max(-1,Math.min(1,(e.clientX-(r.left+r.width*.6))/220)),Math.max(-1,Math.min(1,(e.clientY-(r.top+r.height*.35))/220)))},{passive:true});
+const ray=new T.Raycaster(),cv=R.domElement;cv.style.cursor='pointer';
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();look.set(((e.clientX-r.left)/r.width-.6)*2,((e.clientY-r.top)/r.height-.35)*2);
+ if(act)return;ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1)),cam);
+ const hitPipe=ray.intersectObject(pipe,true).length>0;
+ start(hitPipe?'fix':['fix','wave','toss'][cyc++%3]);document.getElementById('fxHint')?.remove()});
+function start(a){act=a;at=0;if(a==='fix')say('¡Déjame arreglar esa fuga!',1400);if(a==='wave')say('¡Hola! Soy Fixy, tu maestro de confianza',2400);if(a==='toss')say('¿Qué arreglamos hoy?',2200)}
+
+// ---------- Animación ----------
+const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);const lerp=(a,b,k)=>a+(b-a)*k;
+let blink=2,t0=performance.now(),last=t0,seen=true;
+new IntersectionObserver(es=>{seen=es[0].isIntersecting}).observe(box);
+const home=document.getElementById('vHome');const spoutTip=new T.Vector3(.58-1.25,1.25,-.2);
+function frame(now){requestAnimationFrame(frame);if(!seen||document.hidden||home.hidden){last=now;return}
+ const dt=Math.min(.05,(now-last)/1000);last=now;const t=(now-t0)/1000;
+ // pose base
+ let turn=0,jump=0,rx=-.15,rz=-.12,lx=0,lz=.12,wrY=0,wrSpin=0,headTilt=0;
+ if(!still){torso.scale.y=1+Math.sin(t*2.4)*.012;rz+=Math.sin(t*2.4)*.03;lz-=Math.sin(t*2.4)*.03}
+ if(act){at+=dt;
+  if(act==='fix'){turn=-.55*ease(at/.3)*(1-ease((at-2.1)/.3));
+   if(at>.3&&at<1.8){const k=((at-.3)/.5)%1;const s=k<.6?ease(k/.6):1-ease((k-.6)/.4);rx=lerp(-1.0,-2.3,1-s);rz=-.45;
+     const ph=(at-.3)%.5;if(ph<dt&&at>.6){burst(spoutTip.clone(),7);wheel.rotation.z+=1}}
+   if(at>1.8&&leaking){leaking=false;fixedUntil=t+7;burst(spoutTip.clone().add(new T.Vector3(0,.2,0)),12);say('¡Listo, arreglado! ✨',2000)}
+   if(at>1.9&&at<2.8){const k=ease((at-1.9)/.25)*(1-ease((at-2.55)/.25));lz=lerp(.12,2.7,k);lx=-.2*k}
+   if(at>2.9)act=null}
+  else if(act==='wave'){const k=ease(at/.3)*(1-ease((at-2.1)/.3));lz=lerp(.12,2.6,k)+Math.sin(at*14)*.3*k;
+   jump=Math.max(0,Math.sin(Math.min(at,.8)/.8*Math.PI))*.45;headTilt=Math.sin(at*6)*.12*k;if(at>2.4)act=null}
+  else if(act==='toss'){const k=ease(at/.3)*(1-ease((at-1.9)/.3));rx=lerp(-.15,-1.3,k);rz=-.2;
+   const f=at>.35&&at<1.55?(at-.35)/1.2:-1;if(f>=0){wrY=Math.sin(f*Math.PI)*1.1;wrSpin=f*Math.PI*4}
+   if(at>1.6&&at<1.6+dt*1.5)say('Publica tu pedido y te ayudo 👉',2400);if(at>2.2)act=null}
+ }
+ if(!leaking&&t>fixedUntil)leaking=true;
+ // aplicar
+ man.rotation.y+=((turn+look.x*.25)-man.rotation.y)*.12;man.position.y=jump;
+ shadow.scale.setScalar(1-jump*.6);
+ head.rotation.y+=((act==='fix'?-.3:look.x*.55)-head.rotation.y)*.15;head.rotation.x+=((act==='fix'?.25:look.y*.3)-head.rotation.x)*.15;head.rotation.z=headTilt;
+ AR.g.rotation.x+=(rx-AR.g.rotation.x)*.35;AR.g.rotation.z+=(rz-AR.g.rotation.z)*.35;
+ AL.g.rotation.x+=(lx-AL.g.rotation.x)*.3;AL.g.rotation.z+=(lz-AL.g.rotation.z)*.3;
+ wr.position.y=wrY;wr.rotation.z=wrSpin;
+ legs[0].rotation.x=jump?-.3*jump:0;legs[1].rotation.x=jump?.3*jump:0;
+ if(!still&&t>blink){const k=(t-blink)/.14;eyes.forEach(e=>e.scale.y=Math.max(.1,k<1?Math.abs(1-2*k):1));if(k>=1)blink=t+2.2+Math.random()*2.6}
+ // gotas
+ if(leaking&&t>nextDrop&&!still){const d=M(dG,WATER,[.58,1.24,0],[1,1.3,1]);d.userData.v=0;pipe.add(d);drops.push(d);nextDrop=t+.75}
+ for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.userData.v+=9.8*dt;d.position.y-=d.userData.v*dt;if(d.position.y<.03){pipe.remove(d);drops.splice(i,1)}}
+ puddle.scale.setScalar(lerp(puddle.scale.x,leaking?1:.35,.02));
+ for(let i=sparks.length-1;i>=0;i--){const s=sparks[i],u=s.userData;u.life+=dt;u.v.y-=6*dt;s.position.addScaledVector(u.v,dt);s.rotation.z+=dt*8;s.scale.setScalar(Math.max(0,1-u.life/.7));if(u.life>.7){sc.remove(s);sparks.splice(i,1)}}
+ R.render(sc,cam)}
+requestAnimationFrame(frame);box.classList.add('on');
+}catch(err){console.warn('3D no disponible',err)}}
+
 </script>
 </body>
 </html>
