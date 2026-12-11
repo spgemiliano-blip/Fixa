@@ -66,6 +66,10 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 .cat .ic svg{width:30px;height:30px}
 .cat[aria-pressed=true] .ic{background:var(--acc);transform:translateY(-2px)}.cat[aria-pressed=true] .ic svg *{stroke:#fff}
 .note{margin:14px 18px 0;background:var(--sf2);color:var(--mut);border-radius:14px;padding:10px 14px;font-size:13px}
+.promo .p3d{position:relative;width:108px;height:108px}
+.promo .p3d>svg{width:100%;height:100%;transition:opacity .4s}
+.promo .p3d canvas{position:absolute;inset:-16px;width:140px!important;height:140px!important;touch-action:pan-y;cursor:grab;opacity:0;transition:opacity .5s}
+.promo .p3d.on canvas{opacity:1}.promo .p3d.on>svg{opacity:0}
 </style>
 <section id="vHome">
   <header class="hd">
@@ -75,7 +79,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
   <label class="srch"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Buscar servicio, nombre o comuna" aria-label="Buscar"></label>
   <div class="promo">
     <div><h3>¿Necesitas ayuda en tu hogar?</h3><p>Publica tu solicitud sin costo y los prestadores de tu comuna te contactarán.</p><button data-act="req">Publicar pedido</button></div>
-    <svg viewBox="0 0 108 108" aria-hidden="true"><circle cx="70" cy="34" r="22" fill="#EBCB8B" opacity=".9"/><path d="M14 62 L48 34 L82 62 V98 H14z" fill="#fff"/><path d="M8 64 L48 30 L88 64" fill="none" stroke="#0c1511" stroke-width="6" stroke-linejoin="round"/><rect x="40" y="70" width="16" height="28" rx="3" fill="#D92B3A"/><rect x="62" y="70" width="12" height="12" rx="2" fill="#E8F0EB"/><path d="M84 98 c-2-16 4-28 18-34 c0 16-6 28-18 34z" fill="#EBCB8B"/><path d="M0 98 c4-14 12-20 24-22 c-2 12-10 20-24 22z" fill="#9cc5ad"/></svg>
+    <div class="p3d" id="promo3d"><svg viewBox="0 0 108 108" aria-hidden="true"><circle cx="70" cy="34" r="22" fill="#EBCB8B" opacity=".9"/><path d="M14 62 L48 34 L82 62 V98 H14z" fill="#fff"/><path d="M8 64 L48 30 L88 64" fill="none" stroke="#0c1511" stroke-width="6" stroke-linejoin="round"/><rect x="40" y="70" width="16" height="28" rx="3" fill="#D92B3A"/><rect x="62" y="70" width="12" height="12" rx="2" fill="#E8F0EB"/><path d="M84 98 c-2-16 4-28 18-34 c0 16-6 28-18 34z" fill="#EBCB8B"/><path d="M0 98 c4-14 12-20 24-22 c-2 12-10 20-24 22z" fill="#9cc5ad"/></svg></div>
   </div>
   <div class="note" id="status">Cargando…</div>
   <button class="note alertj" id="alertJ" data-act="gome" hidden></button>
@@ -1141,6 +1145,53 @@ render();
   if(owner){db.collection('verif').limit(200).onSnapshot(s=>{vers=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{});db.collection('bolsa').limit(1000).onSnapshot(s=>{bols=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{});db.collection('reportes').limit(500).onSnapshot(s=>{reps=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{})}
 })();
 }
+</script>
+<script type="module">
+// Casita 3D de Fixa en la tarjeta de inicio (Three.js). Si algo falla, queda el dibujo plano.
+const box=document.getElementById('promo3d');
+if(box&&window.WebGLRenderingContext){try{
+const T=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+const S=140,R=new T.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(S,S);R.outputColorSpace=T.SRGBColorSpace;
+box.appendChild(R.domElement);
+const sc=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,50);cam.position.set(0,2.4,7.2);cam.lookAt(0,.75,0);
+sc.add(new T.HemisphereLight(0xfff6e4,0x143A2C,1.6));
+const sunL=new T.DirectionalLight(0xffffff,2.2);sunL.position.set(3,5,4);sc.add(sunL);
+const M=c=>new T.MeshStandardMaterial({color:c,roughness:.75,flatShading:true});
+const g=new T.Group();sc.add(g);
+const base=new T.Mesh(new T.CylinderGeometry(2.1,2.1,.22,40),M(0x2f7a52));base.position.y=-.11;g.add(base);
+const body=new T.Mesh(new T.BoxGeometry(1.6,1.2,1.4),M(0xFBF7F1));body.position.y=.6;g.add(body);
+const roofG=new T.CylinderGeometry(0,1.25,.85,4,1);roofG.rotateY(Math.PI/4);roofG.scale(1.05,1,.95);
+const roof=new T.Mesh(roofG,M(0x143A2C));roof.position.y=1.62;g.add(roof);
+const chim=new T.Mesh(new T.BoxGeometry(.22,.5,.22),M(0x143A2C));chim.position.set(.45,1.75,-.2);g.add(chim);
+const door=new T.Mesh(new T.BoxGeometry(.36,.62,.06),M(0xD92B3A));door.position.set(-.25,.31,.72);g.add(door);
+const win=new T.Mesh(new T.BoxGeometry(.34,.34,.06),M(0xE8F0EB));win.position.set(.4,.72,.72);g.add(win);
+const tree=new T.Group();tree.position.set(-1.45,0,-.5);g.add(tree);
+const trunk=new T.Mesh(new T.CylinderGeometry(.07,.09,.4,6),M(0x6b4a2f));trunk.position.y=.2;tree.add(trunk);
+const leaves=new T.Mesh(new T.ConeGeometry(.42,1,7),M(0x9cc5ad));leaves.position.y=.85;tree.add(leaves);
+const bush=new T.Mesh(new T.IcosahedronGeometry(.28,0),M(0x9cc5ad));bush.position.set(1.3,.18,.7);g.add(bush);
+const sun=new T.Mesh(new T.IcosahedronGeometry(.42,1),new T.MeshStandardMaterial({color:0xEBCB8B,emissive:0xEBCB8B,emissiveIntensity:.6,flatShading:true}));
+sun.position.set(1.35,2.55,-.6);sc.add(sun);
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let rot=-.5,vel=0,drag=null,seen=true,t0=performance.now();
+g.rotation.y=rot;
+const cv=R.domElement;
+cv.addEventListener('pointerdown',e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(drag==null)return;const d=(e.clientX-drag)*.012;rot+=d;vel=d;drag=e.clientX});
+const up=()=>{drag=null;cv.style.cursor=''};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+new IntersectionObserver(es=>{seen=es[0].isIntersecting},{threshold:0}).observe(box);
+const home=document.getElementById('vHome');
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!seen||document.hidden||home.hidden)return;
+  const t=(now-t0)/1000;
+  if(drag==null){if(!still)rot+=.006+vel;vel*=.92}
+  g.rotation.y=rot;
+  if(!still){g.position.y=Math.sin(t*1.6)*.05;sun.rotation.y=t*.6;sun.position.y=2.55+Math.sin(t*1.2)*.08}
+  R.render(sc,cam);
+}
+requestAnimationFrame(frame);R.render(sc,cam);box.classList.add('on');
+}catch(err){console.warn('3D no disponible',err)}}
 </script>
 </body>
 </html>
