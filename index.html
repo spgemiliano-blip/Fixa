@@ -408,7 +408,9 @@ const minP=o=>{const p=(o.servicios||[]).map(s=>+s.precio).filter(x=>x>0);return
 /* planes: cambia precios aquí; pon COBRO=true cuando actives el pago */
 const GRATIS=2; /* servicios gratis antes de tener que pagar un plan para seguir apareciendo */
 const PLANES={pro:{n:'Fix Activo',p:3990,per:'mes',dias:30,r:'Para seguir apareciendo y recibir clientes.',b:['Tu perfil sigue visible en las búsquedas de tus comunas','Recibes solicitudes y horas con Fixy sin límite','Insignia FIX en tu perfil']},dst:{n:'Fix Top',p:8990,per:'mes',dias:30,r:'Para salir de los primeros y conseguir más clientes.',b:['Todo lo de Fix Activo','Apareces entre los primeros de tu comuna','Marco de color y etiqueta FIX TOP','Fixy te recomienda primero al tomar hora']}};
-const COBRO=false;
+/* pago en línea con Webpay: activo en el sitio de pruebas; en fixaapp.cl se activa cuando Transbank entregue el código de comercio */
+const COBRO=['fixa-qa.netlify.app','localhost'].includes(location.hostname);
+let pagoAviso='';
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)};
@@ -424,6 +426,10 @@ const planBox=o=>{const pr=isOn(o,'pro'),ds=isOn(o,'dst'),u=usados(o._id),q=Math
   return `<div class="rq"><b>${t}</b><span style="color:var(--mut);font-size:14px">${d}</span><button class="btn full" data-act="plan">${pr||ds?'Ver planes':'Ver planes Fix'}</button></div>`};
 function drawPlan(msg,pago){
   const o=ofs.find(x=>x._id===me);if(!o){closeSh();return}
+  msg=msg||pagoAviso;
+  if(pago&&PLANES[pago]&&COBRO){const p=PLANES[pago],qa=location.hostname!=='fixaapp.cl';$('plan').innerHTML=`<h2>${esc(p.n)}: ${esc(clp(p.p))} / ${p.per}</h2><p style="margin:0;color:var(--mut);font-size:14px">Pagas una sola vez con tarjeta de débito, crédito o prepago en Webpay de Transbank. Tu plan se activa al instante por ${p.dias} días y no se renueva solo.</p>
+  ${qa?`<div class="rq" style="margin:12px 0;font-size:14px"><b>Sitio de pruebas: no se cobra dinero real</b><span style="color:var(--mut)">Usa la tarjeta de prueba Visa 4051 8856 0044 6623, CVV 123, cualquier fecha futura. Si te pide RUT y clave: 11.111.111-1 y 123.</span></div>`:''}
+  <p class="err">${esc(msg||'')}</p><button class="btn full" data-act="pay" data-k="${pago}">Pagar con Webpay</button><button class="btn alt full" data-act="plan" style="margin-top:8px">Volver a los planes</button>`;return}
   if(pago&&PLANES[pago]){const p=PLANES[pago];$('plan').innerHTML=`<h2>${esc(p.n)}: ${esc(clp(p.p))} / ${p.per}</h2><p style="margin:0;color:var(--mut);font-size:14px">Mientras activamos el pago en línea, el plan se paga por transferencia. Cuando confirmemos el pago, lo activamos por ${p.dias} días.</p>
   <div class="rq" style="margin:12px 0;font-size:14px"><b>Datos para transferir</b><div style="white-space:pre-line;color:var(--mut)">${esc(TRANSFER)}</div><b>En el comentario de la transferencia escribe:</b><div style="color:var(--mut);word-break:break-all">${esc(p.n)} · ${esc(me)}</div><span style="color:var(--mut)">Envía el comprobante a ${esc(CONTACTO)}.</span></div>
   <button class="btn alt full" data-act="plan">Volver a los planes</button>`;return}
@@ -539,7 +545,11 @@ document.addEventListener('click',async e=>{
   if(a==='offer')openOffer();
   if(a==='req')openReq();
   if(a==='plan'){if(!ofs.find(x=>x._id===me)){openOffer();return}openSh('plan');drawPlan()}
-  if(a==='act'){const k=b.dataset.k;if(!PLANES[k]||!ofs.find(x=>x._id===me))return;drawPlan('',k);return}
+  if(a==='act'){const k=b.dataset.k;if(!PLANES[k]||!ofs.find(x=>x._id===me))return;pagoAviso='';drawPlan('',k);return}
+  if(a==='pay'){const k=b.dataset.k;if(!PLANES[k]||!me||!COBRO)return;b.disabled=true;b.textContent='Conectando con Webpay…';pagoAviso='';
+    try{const r=await firebase.app().functions('us-central1').httpsCallable('iniciarPagoPlan')({plan:k});
+      const fm=document.createElement('form');fm.method='POST';fm.action=r.data.url;const i=document.createElement('input');i.type='hidden';i.name='token_ws';i.value=r.data.token;fm.appendChild(i);document.body.appendChild(fm);fm.submit()}
+    catch(x){drawPlan((x&&x.message)||'No se pudo iniciar el pago. Intenta de nuevo.',k)}return}
   if(a==='adm'&&db){const o=ofs.find(x=>x._id===b.dataset.id),k=b.dataset.k;if(!o||!PLANES[k])return;const {_id,...doc}=o;
     if(isOn(o,k))delete doc[k];else doc[k]=addD(day(0),PLANES[k].dias);b.textContent='Guardando…';
     try{await db.doc('ofertas/'+_id).set(doc)}catch(x){b.textContent='No se pudo'}}
@@ -1173,6 +1183,10 @@ render();
   if(me){const evMine={cli:{},prov:{}};for(const f of ['cli','prov'])db.collection('evidencias').where(f,'==',me).limit(300).onSnapshot(s=>{evMine[f]={};for(const d of s.docs){const v=d.data();if(v&&Array.isArray(v.antes)&&Array.isArray(v.despues))evMine[f][d.id]=v}evs={...evMine.cli,...evMine.prov};if(shOn('trab'))drawTrab()},()=>{});
     db.doc('codigos/'+me).onSnapshot(d=>{myCod=dat(d)||{};if(shOn('trab'))drawTrab()},()=>{})}
   if(owner)db.collection('evidencias').where('estado','==','revision').limit(100).onSnapshot(s=>{evRev=s.docs.map(d=>({...d.data(),_id:d.id})).filter(e=>e.prov);render()},()=>{});
+  {const pg=new URLSearchParams(location.search).get('pago');if(pg){history.replaceState(null,'',location.pathname);
+    pagoAviso={ok:'¡Pago aprobado! Tu plan ya está activo.',anulado:'Anulaste el pago. No se hizo ningún cobro.',rechazado:'El pago fue rechazado y no se hizo ningún cobro. Puedes intentar con otra tarjeta.',error:'No pudimos confirmar el pago. Si ves un cargo en tu tarjeta, escríbenos a '+CONTACTO+'.'}[pg]||'';
+    const tb=document.querySelector('.nav [data-tab=vMe]');if(tb)tb.click();
+    if(me&&pagoAviso){const t0=Date.now(),iv=setInterval(()=>{if(ofs.find(x=>x._id===me)){clearInterval(iv);openSh('plan');drawPlan()}else if(Date.now()-t0>15000)clearInterval(iv)},400)}}}
   if(new URLSearchParams(location.search).has('verificacion')){volvioVer=true;history.replaceState(null,'',location.pathname);const tb=document.querySelector('.nav [data-tab=vMe]');if(tb)tb.click();setTimeout(()=>{volvioVer=false;render()},45000)}
   db.collection('feed').limit(800).onSnapshot(s=>{feed=s.docs.map(d=>({...d.data(),_id:d.id}));renderFeed()},()=>{});
   if(me)db.doc('sanciones/'+me).onSnapshot(d=>{myBan=dat(d);render()},()=>{});

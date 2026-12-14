@@ -7,7 +7,9 @@ const db = admin.firestore();
 const DIDIT_API_KEY = defineSecret("DIDIT_API_KEY");
 const DIDIT_WEBHOOK_SECRET = defineSecret("DIDIT_WEBHOOK_SECRET");
 const WORKFLOW_ID = "f5e57ddc-de62-434d-93ef-478a806128f2";
-const PROYECTO = "fixa-42cbb";
+const PROYECTO = process.env.GCLOUD_PROJECT || "fixa-42cbb";
+// Sitio al que vuelve la persona: el real o el de pruebas
+const SITIO = PROYECTO === "fixa-42cbb" ? "https://fixaapp.cl" : "https://fixa-qa.netlify.app";
 
 /* ===== Verificación de identidad con Didit ===== */
 
@@ -22,7 +24,7 @@ exports.crearVerificacion = onCall({ secrets: [DIDIT_API_KEY] }, async (req) => 
     method: "POST",
     headers: { "x-api-key": DIDIT_API_KEY.value().trim(), "Content-Type": "application/json" },
     body: JSON.stringify({ workflow_id: WORKFLOW_ID, vendor_data: uid,
-      callback: "https://fixaapp.cl/?verificacion=fin" })
+      callback: SITIO + "/?verificacion=fin" })
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok || !data.url) {
@@ -143,4 +145,96 @@ exports.fixyChat = onCall({ timeoutSeconds: 60 }, async (req) => {
     console.error("Fixy IA", e.message);
     throw new HttpsError("unavailable", "Fixy no pudo responder ahora.");
   }
+});
+
+
+/* ===== Pagos de planes con Transbank Webpay Plus ===== */
+// Mientras no tengamos código de comercio propio se usa el AMBIENTE DE PRUEBAS de Transbank,
+// con sus credenciales públicas de integración (solo aceptan tarjetas de prueba).
+// Para producción: cambiar TBK.produccion a true y cargar el código y la llave reales.
+const TBK = {
+  produccion: false,
+  url: "https://webpay3gint.transbank.cl",
+  comercio: "597055555532",
+  llave: "579B532A7440BB0C9079DED94D31EA1615BACEB56610332264630D42D0A36B1C"
+};
+const PLANES = { pro: { nombre: "Fix Activo", monto: 3990, dias: 30 }, dst: { nombre: "Fix Top", monto: 8990, dias: 30 } };
+const RETORNO = `https://us-central1-${PROYECTO}.cloudfunctions.net/webpayRetorno`;
+const tbkApi = (ruta, metodo, cuerpo) => fetch(TBK.url + "/rswebpaytransaction/api/webpay/v1.2/transactions" + ruta, {
+  method: metodo,
+  headers: { "Tbk-Api-Key-Id": TBK.comercio, "Tbk-Api-Key-Secret": TBK.llave, "Content-Type": "application/json" },
+  body: cuerpo ? JSON.stringify(cuerpo) : undefined
+}).then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }));
+const fechaChile = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(d); // AAAA-MM-DD
+const sumarDias = (ymd, n) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+// La app llama aquí al tocar "Pagar": crea la transacción y devuelve a dónde enviar a la persona
+exports.iniciarPagoPlan = onCall(async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
+  const uid = req.auth.uid;
+  const plan = String((req.data || {}).plan || "");
+  if (!PLANES[plan]) throw new HttpsError("invalid-argument", "Plan no válido.");
+  const perfil = await db.doc("ofertas/" + uid).get();
+  if (!perfil.exists) throw new HttpsError("failed-precondition", "Primero crea tu perfil para ofrecer servicios.");
+  const orden = "FX" + Date.now().toString(36).toUpperCase() + crypto.randomBytes(3).toString("hex").toUpperCase(); // máx. 26
+  const monto = PLANES[plan].monto;
+  const r = await tbkApi("", "POST", { buy_order: orden, session_id: uid.slice(0, 61), amount: monto, return_url: RETORNO });
+  if (!r.ok || !r.data.token || !r.data.url) {
+    console.error("Transbank crear", r.status, r.data);
+    throw new HttpsError("unavailable", "No se pudo iniciar el pago. Intenta de nuevo.");
+  }
+  await db.doc("pagos/" + orden).set({ uid, plan, monto, estado: "creado", token: r.data.token,
+    ambiente: TBK.produccion ? "produccion" : "pruebas", creado: admin.firestore.FieldValue.serverTimestamp() });
+  return { url: r.data.url, token: r.data.token };
+});
+
+// Transbank devuelve aquí a la persona después de pagar (o de anular)
+exports.webpayRetorno = onRequest(async (req, res) => {
+  const p = { ...(req.query || {}), ...(typeof req.body === "object" && req.body ? req.body : {}) };
+  const volver = (estado, plan) => res.redirect(303, SITIO + "/?pago=" + estado + (plan ? "&plan=" + plan : ""));
+  const token = p.token_ws && !p.TBK_TOKEN ? String(p.token_ws) : "";
+  if (!token) {
+    // La persona anuló el pago o se acabó el tiempo
+    const orden = String(p.TBK_ORDEN_COMPRA || "");
+    if (/^FX[A-Z0-9]{1,24}$/.test(orden)) await db.doc("pagos/" + orden).set({ estado: "anulado" }, { merge: true }).catch(() => {});
+    return volver("anulado");
+  }
+  // Confirmar el pago con Transbank (si ya se confirmó antes, se consulta el estado)
+  let r = await tbkApi("/" + encodeURIComponent(token), "PUT");
+  if (!r.ok) r = await tbkApi("/" + encodeURIComponent(token), "GET");
+  const t = r.data || {};
+  const orden = String(t.buy_order || "");
+  if (!/^FX[A-Z0-9]{1,24}$/.test(orden)) { console.error("Transbank confirmar", r.status, t); return volver("error"); }
+  const ref = db.doc("pagos/" + orden);
+  const aprobado = t.status === "AUTHORIZED" && t.response_code === 0;
+  let plan = "";
+  try {
+    await db.runTransaction(async (tx) => {
+      const pg = await tx.get(ref);
+      if (!pg.exists) throw new Error("pago desconocido " + orden);
+      const d = pg.data();
+      plan = d.plan;
+      if (d.estado === "pagado") return; // ya estaba activado: no sumar dos veces
+      if (!aprobado || d.token !== token || Number(t.amount) !== d.monto || !PLANES[d.plan]) {
+        tx.set(ref, { estado: "rechazado", respuesta: t.response_code ?? null, tbkEstado: t.status || null,
+          actualizado: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        return;
+      }
+      const ofRef = db.doc("ofertas/" + d.uid);
+      const of = await tx.get(ofRef);
+      const hoy = fechaChile(new Date());
+      const actual = of.exists && typeof of.data()[d.plan] === "string" ? of.data()[d.plan] : "";
+      const desde = actual && actual >= hoy ? actual : hoy;
+      const hasta = sumarDias(desde, PLANES[d.plan].dias);
+      if (of.exists) tx.update(ofRef, { [d.plan]: hasta });
+      tx.set(ref, { estado: "pagado", hasta, autorizacion: t.authorization_code || null, tarjeta: (t.card_detail || {}).card_number || null,
+        tipoPago: t.payment_type_code || null, fechaTbk: t.transaction_date || null,
+        actualizado: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    });
+  } catch (e) {
+    console.error("Activar plan", e.message);
+    return volver("error");
+  }
+  const final = await ref.get();
+  return volver(final.exists && final.data().estado === "pagado" ? "ok" : "rechazado", plan);
 });

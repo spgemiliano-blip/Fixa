@@ -17,7 +17,20 @@ service cloud.firestore {
     // Perfiles de vecinos que ofrecen servicios: los ve todo el mundo
     match /ofertas/{uid} {
       allow read: if true;
-      allow write: if isMe(uid) || isAdmin();
+      allow delete: if isMe(uid) || isAdmin();
+      // Los planes (pro = Fix Activo, dst = Fix Top) solo los activa el pago o un admin
+      allow create: if isAdmin()
+        || (isMe(uid) && !('pro' in request.resource.data) && !('dst' in request.resource.data));
+      allow update: if isAdmin()
+        || (isMe(uid)
+            && request.resource.data.get('pro', null) == resource.data.get('pro', null)
+            && request.resource.data.get('dst', null) == resource.data.get('dst', null));
+    }
+
+    // Pagos de planes: solo los escribe el servidor; cada uno ve los suyos
+    match /pagos/{orden} {
+      allow read: if signed() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow write: if false;
     }
 
     // Pedidos publicados
