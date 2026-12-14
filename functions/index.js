@@ -160,11 +160,29 @@ const TBK = {
 };
 const PLANES = { pro: { nombre: "Fix Activo", monto: 3990, dias: 30 }, dst: { nombre: "Fix Top", monto: 8990, dias: 30 } };
 const RETORNO = `https://us-central1-${PROYECTO}.cloudfunctions.net/webpayRetorno`;
-const tbkApi = (ruta, metodo, cuerpo) => fetch(TBK.url + "/rswebpaytransaction/api/webpay/v1.2/transactions" + ruta, {
-  method: metodo,
-  headers: { "Tbk-Api-Key-Id": TBK.comercio, "Tbk-Api-Key-Secret": TBK.llave, "Content-Type": "application/json" },
-  body: cuerpo ? JSON.stringify(cuerpo) : undefined
-}).then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }));
+// Llamada directa con https (sin los encabezados extra de fetch, que el firewall de Transbank rechaza con 403)
+const https = require("https");
+const tbkApi = (ruta, metodo, cuerpo) => new Promise((resolve) => {
+  const datos = cuerpo ? JSON.stringify(cuerpo) : "";
+  const u = new URL(TBK.url + "/rswebpaytransaction/api/webpay/v1.2/transactions" + ruta);
+  const req = https.request({ hostname: u.hostname, path: u.pathname + u.search, method: metodo, timeout: 20000,
+    headers: { "Tbk-Api-Key-Id": TBK.comercio, "Tbk-Api-Key-Secret": TBK.llave, "Content-Type": "application/json",
+      "Accept": "application/json", "User-Agent": "Fixa/1.0", ...(datos ? { "Content-Length": Buffer.byteLength(datos) } : {}) } },
+  (res) => {
+    let txt = "";
+    res.setEncoding("utf8");
+    res.on("data", (c) => { txt += c; });
+    res.on("end", () => {
+      let data = {};
+      try { data = txt ? JSON.parse(txt) : {}; } catch (e) { data = { texto: txt.slice(0, 300) }; }
+      resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, data });
+    });
+  });
+  req.on("timeout", () => req.destroy(new Error("tiempo agotado")));
+  req.on("error", (e) => resolve({ ok: false, status: 0, data: { error: e.message } }));
+  if (datos) req.write(datos);
+  req.end();
+});
 const fechaChile = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(d); // AAAA-MM-DD
 const sumarDias = (ymd, n) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
