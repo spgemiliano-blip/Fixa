@@ -78,18 +78,18 @@ service cloud.firestore {
       allow write: if isMe(uid) && verified(uid);
     }
 
-    // Chats: solo el cliente y el vecino de ese servicio. Solo se abren si el vecino tiene la identidad verificada.
+    // Chats: solo el cliente y el vecino de ese servicio. Solo funcionan si los dos tienen la identidad verificada.
     match /chats/{id} {
       allow read, delete: if signed()
         && (resource.data.cli == request.auth.uid || resource.data.prov == request.auth.uid);
       allow create: if signed()
         && (request.resource.data.cli == request.auth.uid || request.resource.data.prov == request.auth.uid)
-        && verified(request.resource.data.prov);
+        && verified(request.resource.data.prov) && verified(request.resource.data.cli);
       allow update: if signed()
         && (resource.data.cli == request.auth.uid || resource.data.prov == request.auth.uid)
         && request.resource.data.cli == resource.data.cli
         && request.resource.data.prov == resource.data.prov
-        && verified(resource.data.prov);
+        && verified(resource.data.prov) && verified(resource.data.cli);
     }
 
     // Comunidad: feed público. Sin insultos y sin usuarios suspendidos.
