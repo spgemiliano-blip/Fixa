@@ -167,7 +167,7 @@ const tbkApi = (ruta, metodo, cuerpo) => new Promise((resolve) => {
   const u = new URL(TBK.url + "/rswebpaytransaction/api/webpay/v1.2/transactions" + ruta);
   const req = https.request({ hostname: u.hostname, path: u.pathname + u.search, method: metodo, timeout: 20000,
     headers: { "Tbk-Api-Key-Id": TBK.comercio, "Tbk-Api-Key-Secret": TBK.llave, "Content-Type": "application/json",
-      "Accept": "application/json", "User-Agent": "Fixa/1.0", ...(datos ? { "Content-Length": Buffer.byteLength(datos) } : {}) } },
+      "Accept": "application/json", "User-Agent": "Fixa/1.0", "Content-Length": Buffer.byteLength(datos) } },
   (res) => {
     let txt = "";
     res.setEncoding("utf8");
@@ -211,6 +211,7 @@ exports.webpayRetorno = onRequest(async (req, res) => {
   const p = { ...(req.query || {}), ...(typeof req.body === "object" && req.body ? req.body : {}) };
   const volver = (estado, plan) => res.redirect(303, SITIO + "/?pago=" + estado + (plan ? "&plan=" + plan : ""));
   const token = p.token_ws && !p.TBK_TOKEN ? String(p.token_ws) : "";
+  console.log("Retorno Webpay", req.method, Object.keys(p).join(","));
   if (!token) {
     // La persona anuló el pago o se acabó el tiempo
     const orden = String(p.TBK_ORDEN_COMPRA || "");
@@ -219,7 +220,8 @@ exports.webpayRetorno = onRequest(async (req, res) => {
   }
   // Confirmar el pago con Transbank (si ya se confirmó antes, se consulta el estado)
   let r = await tbkApi("/" + encodeURIComponent(token), "PUT");
-  if (!r.ok) r = await tbkApi("/" + encodeURIComponent(token), "GET");
+  console.log("Transbank commit", r.status, JSON.stringify(r.data).slice(0, 300));
+  if (!r.ok) { r = await tbkApi("/" + encodeURIComponent(token), "GET"); console.log("Transbank status", r.status, JSON.stringify(r.data).slice(0, 300)); }
   const t = r.data || {};
   const orden = String(t.buy_order || "");
   if (!/^FX[A-Z0-9]{1,24}$/.test(orden)) { console.error("Transbank confirmar", r.status, t); return volver("error"); }
