@@ -127,7 +127,12 @@ service cloud.firestore {
             && resource.data.estado != 'aprobado'
             && request.resource.data.prov == resource.data.prov
             && request.resource.data.cli == resource.data.cli
-            && request.resource.data.estado == 'revision');
+            && request.resource.data.estado == 'revision')
+        || (signed() && !banned()
+            && resource.data.cli == request.auth.uid
+            && !('cliOk' in resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cliOk', 'cliMot', 'cliF'])
+            && request.resource.data.cliOk in ['si', 'no']);
       allow delete: if isAdmin();
     }
 
