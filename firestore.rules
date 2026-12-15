@@ -61,16 +61,26 @@ service cloud.firestore {
       allow write: if isMe(uid);
     }
 
-    // Chats: solo el cliente y el vecino de ese servicio
+    // Identidad verificada (Didit o verificación manual del administrador)
+    function verified(uid) {
+      return (exists(/databases/$(database)/documents/verificaciones/$(uid))
+              && get(/databases/$(database)/documents/verificaciones/$(uid)).data.get('verificado', false) == true)
+        || (exists(/databases/$(database)/documents/admin/estado)
+              && get(/databases/$(database)/documents/admin/estado).data.get('verificados', {}).get(uid, null) != null);
+    }
+
+    // Chats: solo el cliente y el vecino de ese servicio. Solo se abren si el vecino tiene la identidad verificada.
     match /chats/{id} {
       allow read, delete: if signed()
         && (resource.data.cli == request.auth.uid || resource.data.prov == request.auth.uid);
       allow create: if signed()
-        && (request.resource.data.cli == request.auth.uid || request.resource.data.prov == request.auth.uid);
+        && (request.resource.data.cli == request.auth.uid || request.resource.data.prov == request.auth.uid)
+        && verified(request.resource.data.prov);
       allow update: if signed()
         && (resource.data.cli == request.auth.uid || resource.data.prov == request.auth.uid)
         && request.resource.data.cli == resource.data.cli
-        && request.resource.data.prov == resource.data.prov;
+        && request.resource.data.prov == resource.data.prov
+        && verified(resource.data.prov);
     }
 
     // Comunidad: feed público. Sin insultos y sin usuarios suspendidos.
