@@ -63,10 +63,6 @@ service cloud.firestore {
       allow read: if signed();
       allow write: if isMe(uid) && !banned();
     }
-    match /resp/{uid} {
-      allow read: if signed();
-      allow write: if isMe(uid);
-    }
 
     // Identidad verificada (Didit o verificación manual del administrador)
     function verified(uid) {
@@ -74,6 +70,12 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/verificaciones/$(uid)).data.get('verificado', false) == true)
         || (exists(/databases/$(database)/documents/admin/estado)
               && get(/databases/$(database)/documents/admin/estado).data.get('verificados', {}).get(uid, null) != null);
+    }
+
+    // Respuestas del vecino a sus solicitudes: solo con la identidad verificada puede aceptar trabajos
+    match /resp/{uid} {
+      allow read: if signed();
+      allow write: if isMe(uid) && verified(uid);
     }
 
     // Chats: solo el cliente y el vecino de ese servicio. Solo se abren si el vecino tiene la identidad verificada.

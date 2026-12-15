@@ -986,16 +986,33 @@ const recLink=(j,o)=>'https://wa.me/?text='+encodeURIComponent(`Te recomiendo a 
 const openRev=id=>{revOk=null;detId=id;rVal=myRev[id]?.e||0;rTxtDraft=null;openSh('det');drawDet();setTimeout(()=>{const f=$('fRev');if(f)f.scrollIntoView({behavior:'smooth',block:'center'})},120)};
 function openTrab(k){trKey=k;evForm=null;openSh('trab');drawTrab()}
 /* Código de llegada: el trabajador lo tiene, el cliente lo escribe al encontrarse */
+let codV={},codMsg={};
+const fnc=n=>firebase.app().functions('us-central1').httpsCallable(n);
+const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+// Desde cuándo se puede pedir el código: 15 minutos antes de la hora acordada (hora local)
+const codDesde=j=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(j.fecha||'')||!/^\d{1,2}:\d{2}$/.test(j.hora||''))return null;const [h,m]=j.hora.split(':').map(Number),d=new Date(+j.fecha.slice(0,4),+j.fecha.slice(5,7)-1,+j.fecha.slice(8,10),h,m);return new Date(d-15*60000)};
+async function verCodigo(j){try{const r=(await fnc('verMiCodigo')({key:j.key})).data||{};codV[j.key]=r.code?{c:r.code,exp:r.exp}:{wait:1};codMsg[j.key]=''}catch(x){codMsg[j.key]=x.message||'No se pudo cargar el código.'}if(shOn('trab'))drawTrab()}
+async function pedirCodigo(j){codMsg[j.key]='';try{const r=(await fnc('pedirCodigo')({key:j.key})).data||{};codV[j.key]={exp:r.exp}}catch(x){codMsg[j.key]=x.message||'No se pudo pedir el código.'}if(shOn('trab'))drawTrab()}
+/* Código de llegada: el cliente lo pide al encontrarse, el vecino lo ve en su app y se lo dice; dura 7 minutos y nunca se repite */
 function codeBox(j,P,open){
   if(!open||(j.pe!=='aceptado'&&j.pe!=='terminado'))return'';
-  const ch=(chats[j.key]||{}).ch,c=myCod[j.key];
-  if(j.llegada)return `<div class="note" style="margin:12px 0 0;background:#d6f5e4;color:#0a6b43"><b>✓ Llegada verificada con código</b> el ${esc(fdate(j.llegada))}. ${P?'El cliente confirmó que eres tú.':'Es la persona correcta.'}</div>`;
-  if(P)return ch&&c?`<div class="evb"><b>🔐 Tu código de llegada</b><div class="code">${esc(c)}</div><small style="color:var(--mut)">Díselo al cliente cuando llegues al punto de encuentro. Él lo escribirá en su app para confirmar que eres tú. No lo envíes por chat.</small></div>`
-    :`<div class="evb"><b>🔐 Código de llegada</b><small style="color:var(--mut)">Genera tu código para que el cliente confirme que eres tú al llegar.</small><button class="btn alt" data-act="codgen">Generar código</button></div>`;
-  if(!ch)return `<div class="note" style="margin:12px 0 0">🔐 Cuando ${esc(nomOf(j.prov))} genere su código de llegada, podrás verificarlo aquí al encontrarse.</div>`;
-  const n=codTry[j.key]||0;
-  return `<div class="evb"><b>🔐 Verifica la llegada</b><small style="color:var(--mut)">Cuando llegue, pídele su código de 4 números y escríbelo aquí. <b>Si no coincide, no lo dejes entrar</b> y repórtalo.</small>${n>=5?'<div class="stt bad">Demasiados intentos. Escríbenos con "Reportar un problema".</div>':`<form class="codin" id="fCod"><input id="codIn" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" aria-label="Código de llegada" placeholder="····"><button class="btn">Verificar</button></form>${n?`<small class="stt bad">Código incorrecto (${n} de 5 intentos)</small>`:''}`}</div>`;
+  const ch=chats[j.key]||{},v=codV[j.key],m=codMsg[j.key]?`<small class="stt bad">${esc(codMsg[j.key])}</small>`:'';
+  if(j.llegada||ch.llegada)return `<div class="note" style="margin:12px 0 0;background:#d6f5e4;color:#0a6b43"><b>✓ Llegada verificada con código</b>${j.llegada?' el '+esc(fdate(j.llegada)):''}. ${P?'El cliente confirmó que eres tú.':'Es la persona correcta.'}</div>`;
+  const vivo=ch.codExp&&ch.codExp>Date.now();
+  if(P){
+    if(!ch.codExp)return `<div class="evb"><b>🔐 Código de llegada</b><small style="color:var(--mut)">Cuando llegues, el cliente pedirá el código desde su app. Aparecerá aquí: díselo en persona. Dura ${7} minutos y cambia cada vez.</small></div>`;
+    if(v&&v.wait)return `<div class="evb"><b>🔐 Código de llegada</b><small style="color:var(--mut)">Esperando que el cliente pida el código.</small>${m}</div>`;
+    if(!v||!v.c||v.exp<=Date.now()){if(!v||!v.load){codV[j.key]={...(v||{}),load:1};verCodigo(j)}return `<div class="evb"><b>🔐 Tu código de llegada</b><small style="color:var(--mut)">Cargando tu código…</small>${m}</div>`}
+    return `<div class="evb"><b>🔐 Tu código de llegada</b><div class="code">${esc(v.c)}</div><small style="color:var(--mut)">Díselo al cliente en persona. <b>Vence en <span data-exp="${v.exp}" data-k="${esc(j.key)}" data-r="p">${mmss(v.exp-Date.now())}</span></b>; después se crea uno nuevo. No lo envíes por chat.</small>${m}</div>`;
+  }
+  const desde=codDesde(j);
+  if(desde&&Date.now()<+desde)return `<div class="evb"><b>🔒 Código de llegada</b><small style="color:var(--mut)">Se habilita el ${desde.toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'})} a las ${desde.toTimeString().slice(0,5)}, 15 minutos antes de la hora acordada. Cuando llegue el vecino, pídelo aquí: así confirmas que es la persona correcta.</small></div>`;
+  if(!vivo)return `<div class="evb"><b>🔐 Verifica la llegada</b><small style="color:var(--mut)">Cuando el vecino llegue, toca el botón. A él le aparecerá un código de 4 números en su app; pídeselo y escríbelo aquí. <b>Si no coincide, no lo dejes entrar</b> y repórtalo.</small><button class="btn alt" data-act="codped">Pedir código de llegada</button>${m}</div>`;
+  return `<div class="evb"><b>🔐 Verifica la llegada</b><small style="color:var(--mut)">Pídele al vecino el código que aparece en su app y escríbelo aquí. Tiempo restante: <b><span data-exp="${ch.codExp}" data-k="${esc(j.key)}" data-r="c">${mmss(ch.codExp-Date.now())}</span></b>. Si se acaba, se crea uno nuevo.</small><form class="codin" id="fCod"><input id="codIn" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" aria-label="Código de llegada" placeholder="····"><button class="btn">Verificar</button></form>${m}</div>`;
 }
+// Cuenta regresiva del código; al llegar a cero se pide uno nuevo
+setInterval(()=>{for(const el of document.querySelectorAll('[data-exp]')){const ms=+el.dataset.exp-Date.now();el.textContent=mmss(ms);
+  if(ms<=0&&!el.dataset.done){el.dataset.done=1;const j=jobs().find(x=>x.key===el.dataset.k);if(!j)continue;if(el.dataset.r==='p'){codV[j.key]=null;verCodigo(j)}else pedirCodigo(j)}}},1000);
 /* Evidencia del trabajo: fotos antes y después que Fixa aprueba */
 function evFormHtml(){const F=evForm&&evF;return `<div class="evb"><b>Sube la evidencia del trabajo</b><small style="color:var(--mut)">Fotos claras del <b>antes</b> y el <b>después</b>, desde el mismo ángulo. Fixa las revisa: si se nota que quedó bien, se aprueban y aparecen en tu perfil.</small>
   <div><b style="font-size:13px">Antes (1 a 3 fotos)</b><div class="evth" style="margin:6px 0">${evF.a.map((s,i)=>`<img src="${s}" alt="Antes ${i+1}" data-ea="${i}">`).join('')}</div><input type="file" id="evA" accept="image/*" multiple style="font-size:14px"></div>
@@ -1020,8 +1037,11 @@ $('shTrab').addEventListener('change',async e=>{const t=e.target;if(t.id!=='evA'
   for(const fl of [...t.files].slice(0,3-L.length)){try{L.push(await shrinkTo(fl,640,.55))}catch(x){evErr='Una foto no se pudo leer.'}}drawTrab()});
 $('shTrab').addEventListener('click',e=>{const i=e.target.dataset.ea??e.target.dataset.ed;if(i==null)return;const n=$('evN');if(n)evF.n=n.value;(e.target.dataset.ea!=null?evF.a:evF.d).splice(+i,1);drawTrab()});
 $('shTrab').addEventListener('submit',async e=>{if(e.target.id!=='fCod')return;e.preventDefault();const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;
-  const v=($('codIn').value||'').replace(/\D/g,''),ch=(chats[j.key]||{}).ch;if(v.length!==4||!ch)return;
-  if(await hashC(j.key,v)===ch){try{await setCli(j.id,{llegada:today()})}catch(x){}}else{codTry[j.key]=(codTry[j.key]||0)+1;drawTrab()}});
+  const v=($('codIn').value||'').replace(/\D/g,'');if(v.length!==4){codMsg[j.key]='Escribe los 4 números.';return drawTrab()}
+  const btn=e.target.querySelector('button');btn.disabled=true;btn.textContent='Verificando…';
+  try{const r=(await fnc('verificarCodigo')({key:j.key,code:v})).data||{};
+    codMsg[j.key]=r.ok?'':r.motivo==='incorrecto'?`Código incorrecto. Te quedan ${r.quedan} intentos con este código.`:r.motivo==='vencido'?'Ese código ya no sirve. Se creó uno nuevo: pídeselo al vecino.':r.motivo==='bloqueado'?'Demasiados intentos. Escríbenos con "Reportar un problema".':'Primero pide el código de llegada.';
+    if(r.motivo==='vencido')await pedirCodigo(j)}catch(x){codMsg[j.key]=x.message||'No se pudo verificar.'}drawTrab()});
 function drawTrab(){
   const box=$('shTrab'),j=jobs().find(x=>x.key===trKey);
   if(!j){box.innerHTML='<h2>Enviando…</h2><p style="color:var(--mut)">Un momento.</p>';return}
@@ -1181,7 +1201,7 @@ document.addEventListener('click',async e=>{
   else if(a==='eleg'){const p=pes.find(x=>x._uid===me&&x.id===b.dataset.id);if(p)openSol(b.dataset.u,{cat:p.cat,det:p.detalle,when:p.cuando,ped:p.id})}
   else if(a==='blk'){try{await setBlk([...new Set([...blk,b.dataset.id])]);closeSh()}catch(x){}}
   else if(a==='unblk'){try{await setBlk(blk.filter(u=>u!==b.dataset.id))}catch(x){}}
-  else if(a==='qacc'||a==='qrech'){const j=jobs().find(x=>x.key===b.dataset.key);if(!j||j.prov!==me)return;b.disabled=true;b.textContent=a==='qacc'?'Confirmando…':'Rechazando…';try{await setProv(j.key,{e:a==='qacc'?'aceptado':'rechazado'});if(a==='qacc')await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,tel:(myPriv||{}).telefono||''},{merge:true})}catch(x){b.disabled=false;b.textContent='No se pudo'}}
+  else if(a==='qacc'||a==='qrech'){const j=jobs().find(x=>x.key===b.dataset.key);if(!j||j.prov!==me)return;if(a==='qacc'&&!isVer(me)){openVer();return}if(a==='qacc'&&!conPlan(ofs.find(x=>x._id===me))&&usados(me)>=GRATIS){openSh('plan');drawPlan();return}b.disabled=true;b.textContent=a==='qacc'?'Confirmando…':'Rechazando…';try{await setProv(j.key,{e:a==='qacc'?'aceptado':'rechazado'});if(a==='qacc')await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,tel:(myPriv||{}).telefono||''},{merge:true})}catch(x){b.disabled=false;b.textContent='No se pudo'}}
   else if(a==='evgo'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;evForm=j.key;evF={a:[],d:[],n:''};evErr='';drawTrab()}
   else if(a==='evcan'){evForm=null;evErr='';drawTrab()}
   else if(a==='evsend'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;evF.n=($('evN')||{}).value||'';
@@ -1190,7 +1210,7 @@ document.addEventListener('click',async e=>{
     try{await db.doc('evidencias/'+j.key).set({prov:me,cli:j._cli,cat:j.cat,antes:evF.a,despues:evF.d,nota:evF.n.trim().slice(0,250),estado:'revision',f:today(),nomP:nomOf(me)});
       await setProv(j.key,{e:'terminado'});evForm=null;evF={a:[],d:[],n:''};drawTrab()}
     catch(x){evErr='No se pudo enviar. Revisa tu conexión o quita una foto.';b.disabled=false;drawTrab()}}
-  else if(a==='codgen'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;b.disabled=true;try{await giveCode(j)}catch(x){b.disabled=false}}
+  else if(a==='codped'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;b.disabled=true;b.textContent='Pidiendo…';await pedirCodigo(j)}
   else if(a==='eap'||a==='erj'){if(!owner)return;const ev=evRev.find(x=>x._id===b.dataset.id);if(!ev)return;b.disabled=true;
     try{if(a==='eap'){await db.doc('evidencias/'+ev._id).update({estado:'aprobado',fa:today(),motivo:''});await setAdm({ev:{...(adm.ev||{}),[ev.prov]:+((adm.ev||{})[ev.prov]||0)+1}})}
       else{const m=($('erm-'+CSS.escape(ev._id))||{}).value||'';await db.doc('evidencias/'+ev._id).update({estado:'rechazado',motivo:m.trim().slice(0,150)})}}catch(x){b.disabled=false}}

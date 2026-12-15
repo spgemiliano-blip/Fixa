@@ -383,3 +383,107 @@ exports.avisoConfirmacion = onDocumentWritten({ document: "resp/{prov}", secrets
     ].filter(Boolean), "Abrir Fixa");
   }
 });
+
+/* ===== Código de llegada =====
+   El cliente lo pide al llegar el vecino (desde la hora acordada). El vecino lo ve en su app y se lo dice.
+   Cada código dura 7 minutos y nunca se repite; al vencer se crea otro. Todo se guarda solo en el servidor. */
+const COD_MIN = 7, COD_ANTES_MIN = 15, COD_MAX_INT = 5, COD_MAX_TOTAL = 15;
+const horaChile = (d) => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(d); // "AAAA-MM-DD HH:MM"
+// Busca el trabajo y confirma que el vecino lo aceptó y que quien llama es parte de él
+async function trabajoDe(key, uid) {
+  const i = String(key || "").indexOf("~");
+  if (i < 1) throw new HttpsError("invalid-argument", "Trabajo no válido.");
+  const cli = key.slice(0, i), id = key.slice(i + 1);
+  const tb = await db.doc("trabajos/" + cli).get();
+  const j = ((tb.exists && tb.data().items) || []).find((x) => x && x.id === id);
+  if (!j || (uid !== cli && uid !== j.prov)) throw new HttpsError("permission-denied", "No tienes acceso a este trabajo.");
+  const r = await db.doc("resp/" + j.prov).get();
+  const e = r.exists && ((r.data().t || {})[key] || {}).e;
+  if (j.estado !== "activo" || (e !== "aceptado" && e !== "terminado")) throw new HttpsError("failed-precondition", "El trabajo no está confirmado.");
+  return { cli, id, j };
+}
+// Desde cuándo se puede pedir el código (hora acordada menos 15 minutos), en hora de Chile
+function habilitadoDesde(j) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(j.fecha || "") || !/^\d{1,2}:\d{2}$/.test(j.hora || "")) return "";
+  const [h, m] = j.hora.split(":").map(Number);
+  const t = new Date(Date.UTC(+j.fecha.slice(0, 4), +j.fecha.slice(5, 7) - 1, +j.fecha.slice(8, 10), h, m) - COD_ANTES_MIN * 60000);
+  return t.toISOString().slice(0, 16).replace("T", " ");
+}
+function codigoNuevo(usados) {
+  let c;
+  do { c = String(crypto.randomInt(1000, 10000)); } while (usados.includes(c));
+  return c;
+}
+// Devuelve el código vigente; si venció, crea otro distinto
+async function codigoVigente(ref, d) {
+  const ahora = Date.now();
+  if (d.code && d.exp > ahora && (d.intentos || 0) < COD_MAX_INT) return d;
+  const usados = [...(d.usados || []), ...(d.code ? [d.code] : [])].slice(-200);
+  const n = { ...d, code: codigoNuevo(usados), exp: ahora + COD_MIN * 60000, usados, intentos: 0 };
+  await ref.set(n);
+  return n;
+}
+
+// El cliente pide el código (al encontrarse)
+exports.pedirCodigo = onCall(async (req) => {
+  const uid = req.auth && req.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
+  const key = String((req.data || {}).key || "");
+  const { cli, j } = await trabajoDe(key, uid);
+  if (uid !== cli) throw new HttpsError("permission-denied", "Solo el cliente pide el código.");
+  if (j.llegada) return { listo: true };
+  const desde = habilitadoDesde(j);
+  if (desde && horaChile(new Date()) < desde) throw new HttpsError("failed-precondition", "Todavía no es la hora acordada.", { desde });
+  const ref = db.doc("llegadas/" + key);
+  const s = await ref.get();
+  const d = s.exists ? s.data() : {};
+  if ((d.fallidos || 0) >= COD_MAX_TOTAL) throw new HttpsError("resource-exhausted", "Demasiados intentos. Escríbenos con Reportar un problema.");
+  const v = await codigoVigente(ref, { ...d, pedido: true });
+  await db.doc("chats/" + key).set({ cli, prov: j.prov, codExp: v.exp }, { merge: true });
+  return { exp: v.exp };
+});
+
+// El vecino ve su código vigente (solo después de que el cliente lo pidió)
+exports.verMiCodigo = onCall(async (req) => {
+  const uid = req.auth && req.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
+  const key = String((req.data || {}).key || "");
+  const { cli, j } = await trabajoDe(key, uid);
+  if (uid !== j.prov) throw new HttpsError("permission-denied", "Solo el vecino ve el código.");
+  if (j.llegada) return { listo: true };
+  const ref = db.doc("llegadas/" + key);
+  const s = await ref.get();
+  if (!s.exists || !s.data().pedido) return { esperando: true };
+  if ((s.data().fallidos || 0) >= COD_MAX_TOTAL) throw new HttpsError("resource-exhausted", "Código bloqueado por intentos. Escríbenos con Reportar un problema.");
+  const v = await codigoVigente(ref, s.data());
+  await db.doc("chats/" + key).set({ cli, prov: j.prov, codExp: v.exp }, { merge: true });
+  return { code: v.code, exp: v.exp };
+});
+
+// El cliente escribe el código que le dice el vecino
+exports.verificarCodigo = onCall(async (req) => {
+  const uid = req.auth && req.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
+  const key = String((req.data || {}).key || ""), code = String((req.data || {}).code || "").replace(/\D/g, "");
+  const { cli, id, j } = await trabajoDe(key, uid);
+  if (uid !== cli) throw new HttpsError("permission-denied", "Solo el cliente verifica el código.");
+  const ref = db.doc("llegadas/" + key);
+  return db.runTransaction(async (t) => {
+    const s = await t.get(ref);
+    if (!s.exists || !s.data().code) return { ok: false, motivo: "sin_codigo" };
+    const d = s.data();
+    if ((d.fallidos || 0) >= COD_MAX_TOTAL) return { ok: false, motivo: "bloqueado" };
+    if (d.exp <= Date.now()) return { ok: false, motivo: "vencido" };
+    if (code !== d.code) {
+      const intentos = (d.intentos || 0) + 1, fallidos = (d.fallidos || 0) + 1;
+      t.update(ref, { intentos, fallidos });
+      return { ok: false, motivo: intentos >= COD_MAX_INT ? "vencido" : "incorrecto", quedan: Math.max(0, COD_MAX_INT - intentos) };
+    }
+    const tref = db.doc("trabajos/" + cli), tb = await t.get(tref);
+    const items = ((tb.exists && tb.data().items) || []).map((x) => x && x.id === id ? { ...x, llegada: horaChile(new Date()).replace(" ", "T") } : x);
+    t.update(tref, { items });
+    t.set(ref, { code: null, exp: 0, usados: [...(d.usados || []), d.code].slice(-200), verificado: true }, { merge: true });
+    t.set(db.doc("chats/" + key), { codExp: 0, llegada: true }, { merge: true });
+    return { ok: true };
+  });
+});
