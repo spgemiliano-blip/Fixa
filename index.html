@@ -996,6 +996,7 @@ let codV={},codMsg={};
 const fnc=n=>firebase.app().functions('us-central1').httpsCallable(n);
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 // Desde cuándo se puede pedir el código: 15 minutos antes de la hora acordada (hora local)
+const lleg=j=>!!(j.llegada||(chats[j.key]||{}).llegada);
 const codDesde=j=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(j.fecha||'')||!/^\d{1,2}:\d{2}$/.test(j.hora||''))return null;const [h,m]=j.hora.split(':').map(Number),d=new Date(+j.fecha.slice(0,4),+j.fecha.slice(5,7)-1,+j.fecha.slice(8,10),h,m);return new Date(d-15*60000)};
 async function verCodigo(j){try{const r=(await fnc('verMiCodigo')({key:j.key})).data||{};codV[j.key]=r.code?{c:r.code,exp:r.exp}:{wait:1};codMsg[j.key]=''}catch(x){codMsg[j.key]=x.message||'No se pudo cargar el código.'}if(shOn('trab'))drawTrab()}
 async function pedirCodigo(j){codMsg[j.key]='';try{const r=(await fnc('pedirCodigo')({key:j.key})).data||{};codV[j.key]={exp:r.exp}}catch(x){codMsg[j.key]=x.message||'No se pudo pedir el código.'}if(shOn('trab'))drawTrab()}
@@ -1076,7 +1077,7 @@ function drawTrab(){
   let act='';
   const nv=P&&open&&!j.pe&&!isVer(me),np=P&&open&&!j.pe&&!nv&&!conPlan(ofs.find(x=>x._id===me))&&usados(me)>=GRATIS;
   if(P&&open&&!j.pe)act=np?btn('plan','Ver planes')+btn('trech','Rechazar','alt'):nv?btn('ver','🪪 Verificar mi identidad')+btn('trech','Rechazar','alt'):btn('tacc','Confirmar')+btn('trech','Rechazar','alt');
-  if(P&&open&&j.pe==='aceptado')act=btn('evgo','✅ Hecho');
+  if(P&&open&&j.pe==='aceptado')act=lleg(j)?btn('evgo','✅ Hecho'):`<small style="color:var(--mut);flex-basis:100%">🔐 Podrás marcar <b>Hecho</b> cuando el cliente ingrese tu código de llegada. Así Fixa confirma que el trabajo se hizo de verdad.</small>`;
   if(!P&&open&&j.pe!=='terminado')act=btn('tcanc','Cancelar solicitud','alt');
   const mr=myRev[j.prov],nomP=o?o.nombre:nomOf(j.prov),fin=j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado');
   if(!P&&fin&&o&&!mr)act=`<button class="btn full" data-act="calif" data-id="${esc(j.prov)}">⭐ Califica a ${esc(nomP)}</button>`;
@@ -1231,7 +1232,7 @@ document.addEventListener('click',async e=>{
   else if(a==='blk'){try{await setBlk([...new Set([...blk,b.dataset.id])]);closeSh()}catch(x){}}
   else if(a==='unblk'){try{await setBlk(blk.filter(u=>u!==b.dataset.id))}catch(x){}}
   else if(a==='qacc'||a==='qrech'){const j=jobs().find(x=>x.key===b.dataset.key);if(!j||j.prov!==me)return;if(a==='qacc'&&!isVer(me)){openVer();return}if(a==='qacc'&&!conPlan(ofs.find(x=>x._id===me))&&usados(me)>=GRATIS){openSh('plan');drawPlan();return}b.disabled=true;b.textContent=a==='qacc'?'Confirmando…':'Rechazando…';try{await setProv(j.key,{e:a==='qacc'?'aceptado':'rechazado'});if(a==='qacc'){try{await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov},{merge:true})}catch(x){}}}catch(x){b.disabled=false;b.textContent='No se pudo'}}
-  else if(a==='evgo'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;evForm=j.key;evF={a:[],d:[],n:'',ta:[],td:[]};evErr='';drawTrab()}
+  else if(a==='evgo'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;if(j.pe==='aceptado'&&!lleg(j)){drawTrab();return}evForm=j.key;evF={a:[],d:[],n:'',ta:[],td:[]};evErr='';drawTrab()}
   else if(a==='evcan'){evForm=null;evErr='';drawTrab()}
   else if(a==='evsend'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;evF.n=($('evN')||{}).value||'';
     if(!evF.a.length||!evF.d.length){evErr='Sube al menos una foto del antes y una del después.';drawTrab();return}
