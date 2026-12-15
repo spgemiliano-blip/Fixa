@@ -1,4 +1,4 @@
-// Borra los datos de prueba de la base real. Conserva la colección "admin" y la cuenta del administrador.
+// Borra los datos de prueba de la base real. Conserva "admin", "admins" y, del administrador, su cuenta, su perfil de vecino, su verificación y sus datos privados.
 // Uso: node functions/borrar-pruebas.js        -> solo muestra lo que borraría
 //      node functions/borrar-pruebas.js --si   -> borra de verdad
 const admin = require("firebase-admin");
@@ -15,7 +15,7 @@ const DE_VERDAD = process.argv.includes("--si");
   let total = 0;
   for (const c of await db.listCollections()) {
     if (CONSERVAR.has(c.id)) { console.log(c.id.padEnd(16), "se conserva"); continue; }
-    const docs = (await c.get()).docs.filter((d) => !(d.id === ADMIN_UID && ["verificaciones", "privado"].includes(c.id)));
+    const docs = (await c.get()).docs.filter((d) => !(d.id === ADMIN_UID && ["verificaciones", "privado", "ofertas"].includes(c.id)));
     console.log(c.id.padEnd(16), docs.length, "documentos");
     total += docs.length;
     if (DE_VERDAD) for (const d of docs) await db.recursiveDelete(d.ref);
