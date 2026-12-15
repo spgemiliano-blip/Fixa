@@ -219,9 +219,31 @@ exports.webpayRetorno = onRequest(async (req, res) => {
     return volver("anulado");
   }
   // Confirmar el pago con Transbank (si ya se confirmó antes, se consulta el estado)
-  let r = await tbkApi("/" + encodeURIComponent(token), "PUT");
-  console.log("Transbank commit", r.status, JSON.stringify(r.data).slice(0, 300));
-  if (!r.ok) { r = await tbkApi("/" + encodeURIComponent(token), "GET"); console.log("Transbank status", r.status, JSON.stringify(r.data).slice(0, 300)); }
+  // El firewall de Transbank a veces rechaza (403) una llamada desde Google Cloud: se reintenta varias veces
+  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const ruta = "/" + encodeURIComponent(token);
+  let r = { ok: false, status: 0, data: {} };
+  for (let i = 0; i < 4; i++) {
+    r = await tbkApi(ruta, "PUT");
+    if (r.status !== 403 && r.status !== 0) break;
+    await espera(1200);
+  }
+  console.log("Transbank commit", r.status, JSON.stringify(r.data).slice(0, 200));
+  if (!r.ok) {
+    for (let i = 0; i < 3; i++) {
+      r = await tbkApi(ruta, "GET");
+      if (r.status !== 403 && r.status !== 0) break;
+      await espera(1200);
+    }
+    console.log("Transbank status", r.status, JSON.stringify(r.data).slice(0, 200));
+  }
+  const intento = Number(p.intento || 0);
+  if ((r.status === 403 || r.status === 0) && intento < 6) {
+    // Sigue bloqueado: la página vuelve a intentar sola en unos segundos (puede tocarle otra máquina de Google)
+    const sig = RETORNO + "?token_ws=" + encodeURIComponent(token) + "&intento=" + (intento + 1);
+    res.set("Cache-Control", "no-store");
+    return res.status(200).send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="3;url=${sig}"><body style="font-family:system-ui;background:#0f1720;color:#e6f4f1;display:grid;place-items:center;height:100vh;margin:0;text-align:center"><div><h2>Confirmando tu pago…</h2><p>No cierres esta página.</p></div></body>`);
+  }
   const t = r.data || {};
   const orden = String(t.buy_order || "");
   if (!/^FX[A-Z0-9]{1,24}$/.test(orden)) { console.error("Transbank confirmar", r.status, t); return volver("error"); }
