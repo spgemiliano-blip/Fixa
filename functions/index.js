@@ -280,3 +280,69 @@ exports.webpayRetorno = onRequest(async (req, res) => {
   const final = await ref.get();
   return volver(final.exists && final.data().estado === "pagado" ? "ok" : "rechazado", plan);
 });
+
+/* ===== Avisos por correo (Resend) ===== */
+// Se envían desde avisos@fixaapp.cl. Requiere el secreto RESEND_API_KEY y el dominio verificado en Resend.
+const { onDocumentWritten } = require("firebase-functions/v2/firestore");
+const RESEND_API_KEY = defineSecret("RESEND_API_KEY");
+const CATN = { pasto: "Pasto y jardín", autos: "Lavado de autos", piscina: "Limpieza de piscinas", perros: "Paseo y cuidado de perros",
+  hogar: "Aseo de casas", terrazas: "Terrazas y vidrios", gasfiter: "Gasfitería", electricidad: "Electricidad", pintura: "Pintura", fletes: "Fletes y mudanzas" };
+const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+const correoDe = async (uid) => { try { const u = await admin.auth().getUser(uid); return u.email || ""; } catch (e) { return ""; } };
+const nombreDe = async (uid) => { const d = await db.doc("ofertas/" + uid).get(); return (d.exists && d.data().nombre) || "Tu vecino"; };
+// Marca el aviso como enviado una sola vez (si ya existe, no se repite)
+const unaVez = async (id) => { try { await db.doc("correos/" + id).create({ creado: admin.firestore.FieldValue.serverTimestamp() }); return true; } catch (e) { return false; } };
+async function enviarCorreo(para, asunto, titulo, lineas, boton) {
+  if (!para) return;
+  const html = `<div style="font-family:Arial,sans-serif;background:#f3f6f5;padding:24px"><div style="max-width:520px;margin:auto;background:#fff;border-radius:16px;padding:24px">
+<div style="font-size:22px;font-weight:800;color:#0c1511">Fixa</div><h2 style="color:#0c1511;margin:16px 0 8px">${escH(titulo)}</h2>
+${lineas.map((l) => `<p style="color:#33403b;font-size:15px;line-height:1.5;margin:6px 0">${l}</p>`).join("")}
+<a href="${SITIO}" style="display:inline-block;margin-top:16px;background:#3fd9b0;color:#0c1511;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:12px">${escH(boton)}</a>
+<p style="color:#8a958f;font-size:12px;margin-top:20px">Nunca entregues claves ni datos bancarios por chat. ¿Dudas? Escríbenos a contacto@fixaapp.cl</p></div></div>`;
+  const r = await fetch("https://api.resend.com/emails", { method: "POST",
+    headers: { Authorization: "Bearer " + RESEND_API_KEY.value().trim(), "Content-Type": "application/json" },
+    body: JSON.stringify({ from: "Fixa <avisos@fixaapp.cl>", to: [para], reply_to: "contacto@fixaapp.cl", subject: asunto, html }) });
+  if (!r.ok) console.error("Correo no enviado", r.status, (await r.text()).slice(0, 300));
+}
+
+// Un cliente pide una hora: aviso al vecino
+exports.avisoSolicitud = onDocumentWritten({ document: "trabajos/{cli}", secrets: [RESEND_API_KEY] }, async (ev) => {
+  const antes = new Set(((ev.data.before.exists && ev.data.before.data().items) || []).map((j) => j && j.id));
+  const ahora = (ev.data.after.exists && ev.data.after.data().items) || [];
+  for (const j of ahora) {
+    if (!j || !j.id || antes.has(j.id) || j.estado !== "activo" || !j.prov) continue;
+    if (!(await unaVez("sol_" + ev.params.cli + "~" + j.id))) continue;
+    await enviarCorreo(await correoDe(j.prov), "Tienes una nueva solicitud de trabajo en Fixa", "¡Nueva solicitud de trabajo!", [
+      `<b>${escH(j.nomCli || "Un vecino")}</b> te pidió <b>${escH(CATN[j.cat] || "un servicio")}</b>.`,
+      j.cuando ? `Cuándo: <b>${escH(j.cuando)}</b>` : "", j.sector ? `Dónde: ${escH(j.sector)}` : "",
+      "Entra a Fixa para confirmarla o rechazarla. Si no la confirmas, el cliente puede buscar a otro vecino."
+    ].filter(Boolean), "Ver solicitud");
+  }
+});
+
+// Un vecino confirma un trabajo: aviso al cliente (y resumen al vecino)
+exports.avisoConfirmacion = onDocumentWritten({ document: "resp/{prov}", secrets: [RESEND_API_KEY] }, async (ev) => {
+  const prov = ev.params.prov;
+  const tA = (ev.data.before.exists && ev.data.before.data().t) || {};
+  const tD = (ev.data.after.exists && ev.data.after.data().t) || {};
+  for (const [k, v] of Object.entries(tD)) {
+    if (!v || v.e !== "aceptado" || (tA[k] && tA[k].e === "aceptado")) continue;
+    const i = k.indexOf("~"); if (i < 1) continue;
+    const cli = k.slice(0, i), id = k.slice(i + 1);
+    const tb = await db.doc("trabajos/" + cli).get();
+    const j = ((tb.exists && tb.data().items) || []).find((x) => x && x.id === id);
+    if (!j || j.prov !== prov) continue;
+    if (!(await unaVez("conf_" + k))) continue;
+    const nomP = await nombreDe(prov), serv = CATN[j.cat] || "tu servicio";
+    await enviarCorreo(await correoDe(cli), "¡Tu hora fue confirmada en Fixa!", "¡Tu hora está confirmada!", [
+      `<b>${escH(nomP)}</b> confirmó tu servicio de <b>${escH(serv)}</b>.`,
+      j.cuando ? `Día y hora: <b>${escH(j.cuando)}</b>` : "", j.sector ? `Dónde: ${escH(j.sector)}` : "",
+      "Ya están en contacto: usen el chat de Fixa para coordinar la dirección y la forma de pago. Te recomendamos pagar cuando el trabajo esté hecho."
+    ].filter(Boolean), "Abrir el chat");
+    await enviarCorreo(await correoDe(prov), "Confirmaste un trabajo en Fixa", "Trabajo confirmado", [
+      `Confirmaste el servicio de <b>${escH(serv)}</b> para <b>${escH(j.nomCli || "tu cliente")}</b>.`,
+      j.cuando ? `Día y hora: <b>${escH(j.cuando)}</b>` : "", j.sector ? `Dónde: ${escH(j.sector)}` : "",
+      "Coordina los detalles por el chat de Fixa. Cuando termines, toca Hecho y sube las fotos del antes y el después."
+    ].filter(Boolean), "Abrir Fixa");
+  }
+});
