@@ -318,6 +318,200 @@ exports.webpayRetorno = onRequest(async (req, res) => {
   return volver(final.exists && final.data().estado === "pagado" ? "ok" : "rechazado", plan);
 });
 
+/* ===== Suscripción mensual automática con Transbank Oneclick Mall ===== */
+// La persona inscribe su tarjeta una vez en Webpay; Fixa cobra el plan cada 30 días sin que vuelva a pagar a mano.
+// AMBIENTE DE PRUEBAS: comercio mall y tienda hija públicos de integración. En producción: códigos reales de Oneclick Mall.
+const OC = {
+  url: "https://webpay3gint.transbank.cl",
+  mall: "597055555541",   // código del comercio "mall" (va en Tbk-Api-Key-Id)
+  tienda: "597055555542", // código de la tienda hija que recibe el cobro
+  llave: "579B532A7440BB0C9079DED94D31EA1615BACEB56610332264630D42D0A36B1C"
+};
+const RETORNO_OC = `https://us-central1-${PROYECTO}.cloudfunctions.net/oneclickRetorno`;
+const MAX_FALLOS = 3; // cobros rechazados seguidos antes de pausar la suscripción
+const ocApi = (ruta, metodo, cuerpo) => new Promise((resolve) => {
+  const datos = cuerpo ? JSON.stringify(cuerpo) : "";
+  const u = new URL(OC.url + "/rswebpaytransaction/api/oneclick/v1.2" + ruta);
+  const req = https.request({ hostname: u.hostname, path: u.pathname + u.search, method: metodo, timeout: 25000,
+    headers: { "Tbk-Api-Key-Id": OC.mall, "Tbk-Api-Key-Secret": OC.llave, "Content-Type": "application/json",
+      "Accept": "application/json", "User-Agent": "Fixa/1.0", "Content-Length": Buffer.byteLength(datos) } },
+  (res) => {
+    let txt = "";
+    res.setEncoding("utf8");
+    res.on("data", (c) => { txt += c; });
+    res.on("end", () => {
+      let data = {};
+      try { data = txt ? JSON.parse(txt) : {}; } catch (e) { data = { texto: txt.slice(0, 300) }; }
+      resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, data });
+    });
+  });
+  req.on("timeout", () => req.destroy(new Error("tiempo agotado")));
+  req.on("error", (e) => resolve({ ok: false, status: 0, data: { error: e.message } }));
+  if (datos) req.write(datos);
+  req.end();
+});
+const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// Reintenta solo cuando el firewall de Transbank bloquea (403): en ese caso la llamada no llegó a procesarse
+async function ocReintentar(ruta, metodo, cuerpo, veces = 4) {
+  let r = { ok: false, status: 0, data: {} };
+  for (let i = 0; i < veces; i++) {
+    r = await ocApi(ruta, metodo, cuerpo);
+    if (r.status !== 403) break;
+    await esperar(1500);
+  }
+  return r;
+}
+const nuevaOrden = (pref) => pref + Date.now().toString(36).toUpperCase() + crypto.randomBytes(3).toString("hex").toUpperCase();
+
+// Cobra un mes del plan a la tarjeta inscrita. Devuelve "pagado", "rechazado", "omitido" o "error".
+async function cobrarSuscripcion(uid) {
+  const susRef = db.doc("suscripciones/" + uid);
+  const hoy = fechaChile(new Date());
+  // Candado: una sola vez por día por persona, aunque la función se ejecute dos veces
+  const datos = await db.runTransaction(async (tx) => {
+    const s = await tx.get(susRef);
+    if (!s.exists) return null;
+    const d = s.data();
+    if (d.estado !== "activa" || !PLANES[d.plan] || d.cobrando === hoy) return null;
+    tx.update(susRef, { cobrando: hoy });
+    return d;
+  });
+  if (!datos) return "omitido";
+  const tarjeta = await db.doc("tarjetas/" + uid).get();
+  if (!tarjeta.exists || !tarjeta.data().tbkUser) {
+    await susRef.update({ estado: "pausada", motivo: "sin tarjeta" });
+    return "error";
+  }
+  const plan = datos.plan;
+  const monto = PLANES[plan].monto;
+  const padre = nuevaOrden("FXS");
+  const hija = nuevaOrden("FXC");
+  await db.doc("pagos/" + hija).set({ uid, plan, monto, tipo: "oneclick", estado: "creado", ordenMall: padre,
+    ambiente: TBK.produccion ? "produccion" : "pruebas", creado: admin.firestore.FieldValue.serverTimestamp() });
+  let r = await ocReintentar("/transactions", "POST", { username: uid, tbk_user: tarjeta.data().tbkUser, buy_order: padre,
+    details: [{ commerce_code: OC.tienda, buy_order: hija, amount: monto, installments_number: 1 }] });
+  if (!r.ok && r.status !== 403 && (r.status === 0 || r.status >= 500)) {
+    // Respuesta perdida: consultar si el cobro alcanzó a hacerse antes de decidir
+    await esperar(3000);
+    r = await ocReintentar("/transactions/" + encodeURIComponent(padre), "GET");
+  }
+  console.log("Oneclick cobro", uid, r.status, JSON.stringify(r.data).slice(0, 300));
+  const det = ((r.data || {}).details || [])[0] || {};
+  const aprobado = r.ok && det.status === "AUTHORIZED" && det.response_code === 0 && Number(det.amount) === monto;
+  if (!aprobado) {
+    const fallos = (datos.fallos || 0) + 1;
+    await db.doc("pagos/" + hija).set({ estado: "rechazado", respuesta: det.response_code ?? null, tbkEstado: det.status || null,
+      http: r.status, actualizado: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    await susRef.update({ fallos, ultimoIntento: hoy, ...(fallos >= MAX_FALLOS ? { estado: "pausada", motivo: "cobros rechazados" } : {}) });
+    return "rechazado";
+  }
+  let hasta = "";
+  await db.runTransaction(async (tx) => {
+    const ofRef = db.doc("ofertas/" + uid);
+    const of = await tx.get(ofRef);
+    const actual = of.exists && typeof of.data()[plan] === "string" ? of.data()[plan] : "";
+    const desde = actual && actual >= hoy ? actual : hoy;
+    hasta = sumarDias(desde, PLANES[plan].dias);
+    if (of.exists) tx.update(ofRef, { [plan]: hasta });
+    tx.set(db.doc("pagos/" + hija), { estado: "pagado", hasta, autorizacion: det.authorization_code || null,
+      tarjeta: (r.data.card_detail || {}).card_number || null, tipoPago: det.payment_type_code || null,
+      fechaTbk: r.data.transaction_date || null, actualizado: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    tx.update(susRef, { proximoCobro: hasta, fallos: 0, ultimoCobro: hoy });
+  });
+  return "pagado";
+}
+
+// La app llama aquí al tocar "Suscribirme": empieza la inscripción de la tarjeta en Webpay
+exports.iniciarSuscripcion = onCall(async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
+  const uid = req.auth.uid;
+  const plan = String((req.data || {}).plan || "");
+  if (!PLANES[plan]) throw new HttpsError("invalid-argument", "Plan no válido.");
+  const perfil = await db.doc("ofertas/" + uid).get();
+  if (!perfil.exists) throw new HttpsError("failed-precondition", "Primero crea tu perfil para ofrecer servicios.");
+  const susRef = db.doc("suscripciones/" + uid);
+  const sus = await susRef.get();
+  // Ya tiene tarjeta inscrita y suscripción activa: solo cambia el plan desde el próximo cobro
+  if (sus.exists && sus.data().estado === "activa" && (await db.doc("tarjetas/" + uid).get()).exists) {
+    await susRef.update({ plan });
+    return { cambiado: true };
+  }
+  const email = String(req.auth.token.email || (await correoDe(uid)) || "").slice(0, 100);
+  if (!email) throw new HttpsError("failed-precondition", "Tu cuenta necesita un correo para suscribirte.");
+  const r = await ocReintentar("/inscriptions", "POST", { username: uid, email, response_url: RETORNO_OC });
+  if (!r.ok || !r.data.token || !r.data.url_webpay) {
+    console.error("Oneclick inscribir", r.status, r.data);
+    throw new HttpsError("unavailable", "No se pudo conectar con Webpay. Intenta de nuevo.");
+  }
+  await susRef.set({ plan, estado: "inscribiendo", token: r.data.token, ambiente: TBK.produccion ? "produccion" : "pruebas",
+    actualizado: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  return { url: r.data.url_webpay, token: r.data.token };
+});
+
+// Transbank devuelve aquí a la persona después de inscribir (o abandonar) su tarjeta
+exports.oneclickRetorno = onRequest(async (req, res) => {
+  const p = { ...(req.query || {}), ...(typeof req.body === "object" && req.body ? req.body : {}) };
+  const volver = (estado, plan) => res.redirect(303, SITIO + "/?pago=" + estado + (plan ? "&plan=" + plan : ""));
+  const token = String(p.TBK_TOKEN || "");
+  console.log("Retorno Oneclick", req.method, Object.keys(p).join(","));
+  if (!token) return volver("anulado");
+  const q = await db.collection("suscripciones").where("token", "==", token).limit(1).get();
+  if (q.empty) { console.error("Oneclick token desconocido"); return volver("error"); }
+  const susRef = q.docs[0].ref;
+  const uid = susRef.id;
+  const plan = q.docs[0].data().plan;
+  if (q.docs[0].data().estado !== "inscribiendo") return volver("ok", plan); // recarga de la página: ya se procesó
+  const r = await ocReintentar("/inscriptions/" + encodeURIComponent(token), "PUT");
+  console.log("Oneclick finalizar", r.status, JSON.stringify({ ...r.data, tbk_user: r.data.tbk_user ? "***" : undefined }).slice(0, 200));
+  if (!r.ok || r.data.response_code !== 0 || !r.data.tbk_user) {
+    await susRef.update({ estado: "anulada", token: admin.firestore.FieldValue.delete() });
+    return volver(r.status === 403 || r.status === 0 ? "error" : "anulado");
+  }
+  await db.doc("tarjetas/" + uid).set({ tbkUser: r.data.tbk_user, creado: admin.firestore.FieldValue.serverTimestamp() });
+  await susRef.update({ estado: "activa", token: admin.firestore.FieldValue.delete(), fallos: 0, cobrando: admin.firestore.FieldValue.delete(),
+    tarjeta: r.data.card_number || null, tipoTarjeta: r.data.card_type || null, desde: fechaChile(new Date()) });
+  // Primer cobro al tiro
+  const cobro = await cobrarSuscripcion(uid);
+  if (cobro === "pagado") return volver("ok", plan);
+  // Tarjeta inscrita pero el primer cobro no pasó: se deshace la suscripción
+  await borrarInscripcion(uid);
+  await susRef.update({ estado: "rechazada" });
+  return volver("rechazado");
+});
+
+async function borrarInscripcion(uid) {
+  const tRef = db.doc("tarjetas/" + uid);
+  const t = await tRef.get();
+  if (t.exists && t.data().tbkUser) {
+    const r = await ocReintentar("/inscriptions", "DELETE", { tbk_user: t.data().tbkUser, username: uid });
+    if (!r.ok) console.error("Oneclick borrar inscripción", r.status, r.data);
+  }
+  await tRef.delete();
+}
+
+// La persona cancela la renovación automática: su plan sigue activo hasta la fecha que ya pagó
+exports.cancelarSuscripcion = onCall(async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
+  const uid = req.auth.uid;
+  await borrarInscripcion(uid);
+  await db.doc("suscripciones/" + uid).set({ estado: "cancelada", tarjeta: null, cancelada: fechaChile(new Date()),
+    actualizado: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  return { ok: true };
+});
+
+// Todos los días a las 9:00 (hora de Chile) se cobran las suscripciones que vencen hoy
+const { onSchedule } = require("firebase-functions/v2/scheduler");
+exports.cobrarSuscripciones = onSchedule({ schedule: "0 9 * * *", timeZone: "America/Santiago", timeoutSeconds: 540 }, async () => {
+  const hoy = fechaChile(new Date());
+  // Un solo filtro de rango (no necesita índice compuesto); el estado se revisa aquí y en cobrarSuscripcion
+  const q = await db.collection("suscripciones").where("proximoCobro", "<=", hoy).limit(500).get();
+  const total = { pagado: 0, rechazado: 0, omitido: 0, error: 0 };
+  for (const d of q.docs.filter((x) => x.data().estado === "activa")) {
+    try { total[await cobrarSuscripcion(d.id)]++; } catch (e) { total.error++; console.error("Cobro", d.id, e.message); }
+  }
+  console.log("Cobros del día", hoy, JSON.stringify(total));
+});
+
 /* ===== Avisos por correo (Resend) ===== */
 // Se envían desde avisos@fixaapp.cl. Requiere el secreto RESEND_API_KEY y el dominio verificado en Resend.
 const { onDocumentWritten } = require("firebase-functions/v2/firestore");

@@ -40,6 +40,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Suscripción automática (Oneclick): cada uno ve la suya; solo la escribe el servidor
+    match /suscripciones/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow write: if false;
+    }
+    // Identificador de la tarjeta inscrita en Transbank: nadie lo lee desde la app
+    match /tarjetas/{uid} {
+      allow read, write: if false;
+    }
+
     // Pedidos publicados
     match /pedidos/{uid} {
       allow read: if true;

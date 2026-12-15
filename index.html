@@ -414,7 +414,7 @@ const GRATIS=2; /* trabajos que se pueden aceptar gratis; después hay que tener
 const PLANES={pro:{n:'Fix Activo',p:3990,per:'mes',dias:30,r:'Para seguir apareciendo y recibir clientes.',b:['Tu perfil sigue visible en las búsquedas de tus comunas','Recibes solicitudes y horas con Fixy sin límite','Insignia FIX en tu perfil']},dst:{n:'Fix Top',p:8990,per:'mes',dias:30,r:'Para salir de los primeros y conseguir más clientes.',b:['Todo lo de Fix Activo','Apareces entre los primeros de tu comuna','Marco de color y etiqueta FIX TOP','Fixy te recomienda primero al tomar hora']}};
 /* pago en línea con Webpay: activo en el sitio de pruebas; en fixaapp.cl se activa cuando Transbank entregue el código de comercio */
 const COBRO=['fixa-qa.netlify.app','localhost'].includes(location.hostname);
-let pagoAviso='';
+let pagoAviso='',sus=null,planK='',unsubOk=false;
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)};
@@ -431,16 +431,21 @@ const planBox=o=>{const pr=isOn(o,'pro'),ds=isOn(o,'dst'),u=usados(o._id),q=Math
 function drawPlan(msg,pago){
   const o=ofs.find(x=>x._id===me);if(!o){closeSh();return}
   msg=msg||pagoAviso;
-  if(pago&&PLANES[pago]&&COBRO){const p=PLANES[pago],qa=location.hostname!=='fixaapp.cl';$('plan').innerHTML=`<h2>${esc(p.n)}: ${esc(clp(p.p))} / ${p.per}</h2><p style="margin:0;color:var(--mut);font-size:14px">Pagas una sola vez con tarjeta de débito, crédito o prepago en Webpay de Transbank. Tu plan se activa al instante por ${p.dias} días y no se renueva solo.</p>
-  ${qa?`<div class="rq" style="margin:12px 0;font-size:14px"><b>Sitio de pruebas: no se cobra dinero real</b><span style="color:var(--mut)">Usa la tarjeta de prueba Visa 4051 8856 0044 6623, CVV 123, cualquier fecha futura. Si te pide RUT y clave: 11.111.111-1 y 123.</span></div>`:''}
-  <p class="err">${esc(msg||'')}</p><button class="btn full" data-act="pay" data-k="${pago}">Pagar con Webpay</button><button class="btn alt full" data-act="plan" style="margin-top:8px">Volver a los planes</button>`;return}
+  planK=pago&&PLANES[pago]?pago:'';
+  if(pago&&PLANES[pago]&&COBRO){const p=PLANES[pago],qa=location.hostname!=='fixaapp.cl',act=sus&&sus.estado==='activa',t4=act&&sus.tarjeta?String(sus.tarjeta).slice(-4):'';$('plan').innerHTML=`<h2>${esc(p.n)}: ${esc(clp(p.p))} / ${p.per}</h2><p style="margin:0 0 12px;color:var(--mut);font-size:14px">Elige cómo quieres pagar. Los pagos los procesa Transbank: Fixa nunca ve ni guarda los datos de tu tarjeta.</p>
+  ${qa?`<div class="rq" style="margin:0 0 12px;font-size:14px"><b>Sitio de pruebas: no se cobra dinero real</b><span style="color:var(--mut)">Usa la tarjeta de prueba Visa 4051 8856 0044 6623, CVV 123, cualquier fecha futura. Si te pide RUT y clave: 11.111.111-1 y 123.</span></div>`:''}
+  <div class="plan hot"><b>Renovación automática</b><span style="font-size:14px">${act?`Ya tienes renovación automática con tu tarjeta${t4?' terminada en '+esc(t4):''}. Desde tu próximo cobro (${esc(sus.proximoCobro?fdate(sus.proximoCobro):'en unos minutos')}) se cobrará ${esc(p.n)}.`:`Inscribes tu tarjeta una sola vez con Oneclick de Transbank. Se cobran ${esc(clp(p.p))} ahora y después cada ${p.dias} días, sin que tengas que volver a pagar. Puedes cancelarla cuando quieras desde Planes Fix.`}</span><button class="btn full" data-act="sub" data-k="${pago}">${act?'Cambiar a '+esc(p.n):'Suscribirme con Oneclick'}</button></div>
+  <div class="plan" style="margin-top:10px"><b>Pago único</b><span style="font-size:14px">Pagas una sola vez en Webpay. Tu plan se activa al instante por ${p.dias} días y no se renueva solo.</span><button class="btn alt full" data-act="pay" data-k="${pago}">Pagar una vez con Webpay</button></div>
+  <p class="err">${esc(msg||'')}</p><button class="btn alt full" data-act="plan" style="margin-top:8px">Volver a los planes</button>`;return}
   if(pago&&PLANES[pago]){const p=PLANES[pago];$('plan').innerHTML=`<h2>${esc(p.n)}: ${esc(clp(p.p))} / ${p.per}</h2><p style="margin:0;color:var(--mut);font-size:14px">Mientras activamos el pago en línea, el plan se paga por transferencia. Cuando confirmemos el pago, lo activamos por ${p.dias} días.</p>
   <div class="rq" style="margin:12px 0;font-size:14px"><b>Datos para transferir</b><div style="white-space:pre-line;color:var(--mut)">${esc(TRANSFER)}</div><b>En el comentario de la transferencia escribe:</b><div style="color:var(--mut);word-break:break-all">${esc(p.n)} · ${esc(me)}</div><span style="color:var(--mut)">Envía el comprobante a ${esc(CONTACTO)}.</span></div>
   <button class="btn alt full" data-act="plan">Volver a los planes</button>`;return}
   const u=usados(me),q=Math.max(0,GRATIS-u);
   $('plan').innerHTML=`<h2>Planes Fix</h2><p style="margin:0 0 12px;color:var(--mut);font-size:14px">Puedes aceptar tus primeros ${GRATIS} trabajos gratis${q?` (te ${q===1?'queda 1':'quedan '+q})`:' (ya los usaste)'}. Para aceptar más trabajos y seguir apareciendo ante los clientes, elige un plan.</p>
   <div class="list">${Object.entries(PLANES).map(([k,p])=>{const on=isOn(o,k);return `<div class="plan${k==='dst'?' hot':''}">${on?`<span class="now">ACTIVO HASTA EL ${esc(fdate(o[k]))}</span>`:''}<b>${esc(p.n)}</b><span style="font-size:14px">${esc(p.r)}</span><div class="pr">${esc(clp(p.p))} <small>/ ${p.per}</small></div><ul>${p.b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="btn full${on?' alt':''}" data-act="act" data-k="${k}">${on?'Extender '+p.dias+' días':'Elegir '+esc(p.n)}</button></div>`}).join('')}</div>
-  <p class="err"${/^¡Pago aprobado/.test(msg||'')?' style="color:#0a7444"':''}>${esc(msg||'')}</p><p style="color:var(--mut);font-size:12.5px;margin:4px 0 0">Los planes duran ${PLANES.pro.dias} días. No se renuevan solos.</p>`;
+  ${COBRO&&sus&&sus.estado==='activa'?`<div class="rq" style="margin-top:12px;font-size:14px"><b>Renovación automática activa: ${esc((PLANES[sus.plan]||{}).n||'')}</b><span style="color:var(--mut)">Próximo cobro el ${esc(sus.proximoCobro?fdate(sus.proximoCobro):'en unos minutos')}${sus.tarjeta?' a tu tarjeta terminada en '+esc(String(sus.tarjeta).slice(-4)):''}. Si cancelas, tu plan sigue activo hasta esa fecha.</span><button class="btn alt full" data-act="unsub">${unsubOk?'Toca de nuevo para confirmar':'Cancelar renovación automática'}</button></div>`:''}
+  ${COBRO&&sus&&sus.estado==='pausada'?`<div class="rq" style="margin-top:12px;font-size:14px"><b>Tu renovación automática está pausada</b><span style="color:var(--mut)">No pudimos cobrar a tu tarjeta. Elige un plan y vuelve a suscribirte con otra tarjeta.</span></div>`:''}
+  <p class="err"${/^¡/.test(msg||'')?' style="color:#0a7444"':''}>${esc(msg||'')}</p><p style="color:var(--mut);font-size:12.5px;margin:4px 0 0">${COBRO?`Los planes duran ${PLANES.pro.dias} días. Puedes pagar una vez o activar la renovación automática y cancelarla cuando quieras.`:`Los planes duran ${PLANES.pro.dias} días. No se renuevan solos.`}</p>`;
 }
 const errMsg=x=>x&&x.code==='permission-denied'?'No tienes permiso para hacer esto. Cierra sesión y vuelve a entrar.':x&&x.code==='resource-exhausted'?'La app llegó a su límite de datos.':'No se pudo guardar. Intenta de nuevo.';
 
@@ -554,6 +559,15 @@ document.addEventListener('click',async e=>{
     try{const r=await firebase.app().functions('us-central1').httpsCallable('iniciarPagoPlan')({plan:k});
       const fm=document.createElement('form');fm.method='POST';fm.action=r.data.url;const i=document.createElement('input');i.type='hidden';i.name='token_ws';i.value=r.data.token;fm.appendChild(i);document.body.appendChild(fm);fm.submit()}
     catch(x){drawPlan((x&&x.message)||'No se pudo iniciar el pago. Intenta de nuevo.',k)}return}
+  if(a==='sub'){const k=b.dataset.k;if(!PLANES[k]||!me||!COBRO)return;b.disabled=true;b.textContent='Conectando con Webpay…';pagoAviso='';
+    try{const r=await firebase.app().functions('us-central1').httpsCallable('iniciarSuscripcion')({plan:k});
+      if(r.data.cambiado){pagoAviso='¡Listo! Desde tu próximo cobro se cobrará '+PLANES[k].n+'.';drawPlan();return}
+      const fm=document.createElement('form');fm.method='POST';fm.action=r.data.url;const i=document.createElement('input');i.type='hidden';i.name='TBK_TOKEN';i.value=r.data.token;fm.appendChild(i);document.body.appendChild(fm);fm.submit()}
+    catch(x){drawPlan((x&&x.message)||'No se pudo conectar con Webpay. Intenta de nuevo.',k)}return}
+  if(a==='unsub'){if(!me||!sus)return;if(!unsubOk){unsubOk=true;drawPlan();setTimeout(()=>{if(unsubOk){unsubOk=false;if(shOn('plan')&&!planK)drawPlan()}},6000);return}
+    unsubOk=false;b.disabled=true;b.textContent='Cancelando…';
+    try{await firebase.app().functions('us-central1').httpsCallable('cancelarSuscripcion')();pagoAviso='¡Renovación automática cancelada! Tu plan sigue activo hasta la fecha que ya pagaste.';drawPlan()}
+    catch(x){drawPlan('No se pudo cancelar. Intenta de nuevo o escríbenos a '+CONTACTO+'.')}return}
   if(a==='adm'&&db){const o=ofs.find(x=>x._id===b.dataset.id),k=b.dataset.k;if(!o||!PLANES[k])return;const {_id,...doc}=o;
     if(isOn(o,k))delete doc[k];else doc[k]=addD(day(0),PLANES[k].dias);b.textContent='Guardando…';
     try{await db.doc('ofertas/'+_id).set(doc)}catch(x){b.textContent='No se pudo'}}
@@ -1231,6 +1245,7 @@ render();
   db.doc('admin/estado').onSnapshot(d=>{adm=dat(d)||{};render()},()=>{});
   db.collection('verificaciones').where('verificado','==',true).limit(2000).onSnapshot(s=>{didv={};for(const d of s.docs)didv[d.id]=d.data().nombre||1;render()},()=>{});
   if(me)db.doc('verificaciones/'+me).onSnapshot(d=>{myDid=dat(d);render()},()=>{});
+  if(me&&COBRO)db.doc('suscripciones/'+me).onSnapshot(d=>{sus=dat(d);if(shOn('plan')&&!planK)drawPlan()},()=>{});
   if(me){const evMine={cli:{},prov:{}};for(const f of ['cli','prov'])db.collection('evidencias').where(f,'==',me).limit(300).onSnapshot(s=>{evMine[f]={};for(const d of s.docs){const v=d.data();if(v&&Array.isArray(v.antes)&&Array.isArray(v.despues))evMine[f][d.id]=v}evs={...evMine.cli,...evMine.prov};if(shOn('trab'))drawTrab()},()=>{});
     db.doc('codigos/'+me).onSnapshot(d=>{myCod=dat(d)||{};if(shOn('trab'))drawTrab()},()=>{})}
   if(owner)db.collection('evidencias').where('estado','==','revision').limit(100).onSnapshot(s=>{evRev=s.docs.map(d=>({...d.data(),_id:d.id})).filter(e=>e.prov);render()},()=>{});
