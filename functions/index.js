@@ -186,14 +186,16 @@ exports.fixyChat = onCall({ timeoutSeconds: 60 }, async (req) => {
 
 
 /* ===== Pagos de planes con Transbank Webpay Plus ===== */
-// Mientras no tengamos código de comercio propio se usa el AMBIENTE DE PRUEBAS de Transbank,
-// con sus credenciales públicas de integración (solo aceptan tarjetas de prueba).
-// Para producción: cambiar TBK.produccion a true y cargar el código y la llave reales.
+// El código de comercio y la llave secreta se guardan como secretos de Firebase (TBK_COMERCIO y TBK_LLAVE).
+// Con el código público de pruebas (597055555532) se usa el ambiente de integración; con cualquier otro, producción.
+const TBK_COMERCIO = defineSecret("TBK_COMERCIO");
+const TBK_LLAVE = defineSecret("TBK_LLAVE");
+const TBK_PRUEBAS = "597055555532";
 const TBK = {
-  produccion: false,
-  url: "https://webpay3gint.transbank.cl",
-  comercio: "597055555532",
-  llave: "579B532A7440BB0C9079DED94D31EA1615BACEB56610332264630D42D0A36B1C"
+  get comercio() { return TBK_COMERCIO.value().trim(); },
+  get llave() { return TBK_LLAVE.value().trim(); },
+  get produccion() { return this.comercio !== TBK_PRUEBAS; },
+  get url() { return this.produccion ? "https://webpay3g.transbank.cl" : "https://webpay3gint.transbank.cl"; }
 };
 const PLANES = { pro: { nombre: "Fix Activo", monto: 3990, dias: 30 }, dst: { nombre: "Fix Top", monto: 8990, dias: 30 } };
 const RETORNO = `https://us-central1-${PROYECTO}.cloudfunctions.net/webpayRetorno`;
@@ -224,7 +226,7 @@ const fechaChile = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/
 const sumarDias = (ymd, n) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 // La app llama aquí al tocar "Pagar": crea la transacción y devuelve a dónde enviar a la persona
-exports.iniciarPagoPlan = onCall(async (req) => {
+exports.iniciarPagoPlan = onCall({ secrets: [TBK_COMERCIO, TBK_LLAVE] }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
   const uid = req.auth.uid;
   const plan = String((req.data || {}).plan || "");
@@ -244,7 +246,7 @@ exports.iniciarPagoPlan = onCall(async (req) => {
 });
 
 // Transbank devuelve aquí a la persona después de pagar (o de anular)
-exports.webpayRetorno = onRequest(async (req, res) => {
+exports.webpayRetorno = onRequest({ secrets: [TBK_COMERCIO, TBK_LLAVE] }, async (req, res) => {
   const p = { ...(req.query || {}), ...(typeof req.body === "object" && req.body ? req.body : {}) };
   const volver = (estado, plan) => res.redirect(303, SITIO + "/?pago=" + estado + (plan ? "&plan=" + plan : ""));
   const token = p.token_ws && !p.TBK_TOKEN ? String(p.token_ws) : "";
