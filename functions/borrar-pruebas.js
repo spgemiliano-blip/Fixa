@@ -15,7 +15,7 @@ const DE_VERDAD = process.argv.includes("--si");
   let total = 0;
   for (const c of await db.listCollections()) {
     if (CONSERVAR.has(c.id)) { console.log(c.id.padEnd(16), "se conserva"); continue; }
-    const docs = (await c.get()).docs.filter((d) => d.id !== ADMIN_UID);
+    const docs = (await c.get()).docs.filter((d) => !(d.id === ADMIN_UID && ["verificaciones", "privado"].includes(c.id)));
     console.log(c.id.padEnd(16), docs.length, "documentos");
     total += docs.length;
     if (DE_VERDAD) for (const d of docs) await db.recursiveDelete(d.ref);
