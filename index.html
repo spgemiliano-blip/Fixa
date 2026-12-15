@@ -1086,10 +1086,16 @@ function drawTrab(){
   const tm=$('tMs');if(tm)tm.scrollTop=tm.scrollHeight;
 }
 $('shTrab').addEventListener('submit',async e=>{
-  e.preventDefault();const t=$('tIn').value.trim(),j=jobs().find(x=>x.key===trKey);if(!t||!j)return;$('tIn').value='';
+  if(e.target.id==='fCod')return;e.preventDefault();const tin=$('tIn');if(!tin)return;const t=tin.value.trim(),j=jobs().find(x=>x.key===trKey);if(!t||!j)return;
+  const er=$('tErr'),showErr=x=>{if(er)er.textContent=x};showErr('');
+  if(banGate())return;
+  // Sin insultos: quien insulta en el chat queda suspendido una semana, igual que en la comunidad
+  if(isBad(t)){tin.value='';await strike();return}
+  tin.value='';
   const m={t:t.slice(0,300),f:today()+'.'+String(Date.now()%1000).padStart(3,'0')};
   m.w=j.prov===me?'p':'c';const ch=chats[j.key]||{};
-  try{await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,msgs:[...(Array.isArray(ch.msgs)?ch.msgs:[]),m].slice(-60)},{merge:true})}catch(x){$('tIn').value=t}
+  try{await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,msgs:[...(Array.isArray(ch.msgs)?ch.msgs:[]),m].slice(-60)},{merge:true})}
+  catch(x){tin.value=t;showErr(isVer(j.prov)?'No se pudo enviar el mensaje. Revisa tu conexión e intenta de nuevo.':j.prov===me?'Para usar el chat, primero verifica tu identidad.':'El chat se activa cuando el vecino verifique su identidad.')}
 });
 /* reportar */
 function openRep(t,id,nom){
