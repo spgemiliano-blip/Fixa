@@ -19,12 +19,19 @@ service cloud.firestore {
       allow read: if true;
       allow delete: if isMe(uid) || isAdmin();
       // Los planes (pro = Fix Activo, dst = Fix Top) solo los activa el pago o un admin
+      // Si la persona verificó su identidad, el nombre del perfil debe ser el de su cédula
+      function nombreOk(uid) {
+        return !exists(/databases/$(database)/documents/verificaciones/$(uid))
+          || get(/databases/$(database)/documents/verificaciones/$(uid)).data.get('nombre', '') == ''
+          || request.resource.data.get('nombre', '') == get(/databases/$(database)/documents/verificaciones/$(uid)).data.nombre;
+      }
       allow create: if isAdmin()
-        || (isMe(uid) && !('pro' in request.resource.data) && !('dst' in request.resource.data));
+        || (isMe(uid) && !('pro' in request.resource.data) && !('dst' in request.resource.data) && nombreOk(uid));
       allow update: if isAdmin()
         || (isMe(uid)
             && request.resource.data.get('pro', null) == resource.data.get('pro', null)
-            && request.resource.data.get('dst', null) == resource.data.get('dst', null));
+            && request.resource.data.get('dst', null) == resource.data.get('dst', null)
+            && nombreOk(uid));
     }
 
     // Pagos de planes: solo los escribe el servidor; cada uno ve los suyos

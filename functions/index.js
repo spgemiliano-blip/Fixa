@@ -37,7 +37,35 @@ exports.crearVerificacion = onCall({ secrets: [DIDIT_API_KEY] }, async (req) => 
 });
 
 // Didit avisa aquí el resultado (aprobado / rechazado)
-exports.diditWebhook = onRequest({ secrets: [DIDIT_WEBHOOK_SECRET] }, async (req, res) => {
+// Nombre visible a partir de la cédula verificada: primer nombre + inicial del primer apellido (ej: "Santiago P.")
+const capi = (w) => w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "";
+function nombreVisible(nombres, apellidos) {
+  const n = String(nombres || "").trim().split(/\s+/)[0] || "", a = String(apellidos || "").trim().split(/\s+/)[0] || "";
+  if (!n) return "";
+  return (capi(n) + (a ? " " + a.charAt(0).toUpperCase() + "." : "")).slice(0, 40);
+}
+function nombresDe(d) {
+  if (!d || typeof d !== "object") return null;
+  const iv = d.id_verification || (Array.isArray(d.id_verifications) && d.id_verifications[0]) || null;
+  if (iv && (iv.first_name || iv.last_name)) return { n: iv.first_name, a: iv.last_name };
+  return null;
+}
+async function nombreVerificado(body, sessionId) {
+  let x = nombresDe(body.decision) || nombresDe(body);
+  if (!x && sessionId) {
+    for (const v of ["v3", "v2"]) {
+      try {
+        const r = await fetch(`https://verification.didit.me/${v}/session/${encodeURIComponent(sessionId)}/decision/`,
+          { headers: { "x-api-key": DIDIT_API_KEY.value().trim() } });
+        if (r.ok) { x = nombresDe(await r.json()); if (x) break; }
+        else console.warn("Didit decisión", v, r.status);
+      } catch (e) { console.warn("Didit decisión", v, e.message); }
+    }
+  }
+  return x ? nombreVisible(x.n, x.a) : "";
+}
+
+exports.diditWebhook = onRequest({ secrets: [DIDIT_WEBHOOK_SECRET, DIDIT_API_KEY] }, async (req, res) => {
   if (req.method !== "POST") return res.status(405).send("No permitido");
   const ts = Number(req.get("x-timestamp"));
   if (!ts || Math.abs(Date.now() / 1000 - ts) > 300) { console.warn("401 hora"); return res.status(401).send("Hora inválida"); }
@@ -57,6 +85,15 @@ exports.diditWebhook = onRequest({ secrets: [DIDIT_WEBHOOK_SECRET] }, async (req
       entorno: environment || null, eventoEn: created_at || null,
       actualizado: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
   });
+  // Con la identidad aprobada, el nombre del perfil pasa a ser el de la cédula
+  if (status === "Approved") {
+    const nom = await nombreVerificado(req.body || {}, session_id);
+    if (nom) {
+      await ref.set({ nombre: nom }, { merge: true });
+      const of = db.doc("ofertas/" + String(vendor_data));
+      if ((await of.get()).exists) await of.update({ nombre: nom });
+    } else console.warn("Didit sin nombre", session_id);
+  }
   res.status(200).send("ok");
 });
 
