@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fixa</title>
-<meta name="description" content="Prototipo de app móvil para encontrar vecinos que ofrecen servicios para la casa por comuna, como pasto, lavado de autos, piscinas y cuidado de perros. Se puede buscar, ver perfiles verificados con reseñas, publicar pedidos, solicitar servicios con chat, reportar o bloquear, tomar hora con un asistente y destacar el perfil con los planes Fix Activo y Fix Top. Diseño verde esmeralda dentro de un marco de celular; es un marketplace de servicios del hogar.">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1B4D3A">
+<meta name="apple-mobile-web-app-title" content="Fixa">
+<meta property="og:image" content="https://fixaapp.cl/icon-512.png">
+<meta name="description" content="Fixa: app para encontrar vecinos que ofrecen servicios para la casa por comuna, como pasto, lavado de autos, piscinas y cuidado de perros. Se puede buscar, ver perfiles verificados con reseñas, publicar pedidos, solicitar servicios con chat, reportar o bloquear, tomar hora con un asistente y destacar el perfil con los planes Fix Activo y Fix Top. Diseño verde esmeralda dentro de un marco de celular; es un marketplace de servicios del hogar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -40,10 +46,10 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 </style>
 <div class="stage">
 <div class="side">
-  <span class="pill">Prototipo de app</span>
+  <span class="pill">Vecinos verificados · Chile</span>
   <h1 class="word" style="font-size:72px;margin-bottom:14px">F<span class="ii">ı<svg viewBox="0 0 24 24" aria-hidden="true" style="top:5px;width:20px;height:20px"><path d="M12 0C13 7 17 11 24 12C17 13 13 17 12 24C11 17 7 13 0 12C7 11 11 7 12 0Z" fill="#D92B3A"/></svg></span>xa</h1>
   <p>Vecinos que ofrecen servicios para la casa en todas las comunas de Chile: pasto, autos, piscinas, perros, aseo y más.</p>
-  <p>Así se ve en el celular. Prueba buscar, abrir una ficha, publicar un pedido o crear tu perfil.</p>
+  <p>Funciona mejor en el celular: abre fixaapp.cl y agrégala a tu pantalla de inicio.</p>
 </div>
 <div class="phone" id="phone">
 <div class="sbar" aria-hidden="true"><span>9:41</span><svg width="64" height="14" viewBox="0 0 64 14"><g fill="currentColor"><rect x="0" y="8" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="8" rx="1"/><rect x="10" y="2" width="3" height="11" rx="1"/><rect x="15" y="0" width="3" height="13" rx="1"/><rect x="38" y="1" width="23" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="40" y="3" width="17" height="8" rx="1.5"/></g></svg></div>
@@ -884,7 +890,7 @@ function renderAdm(){
   const out=[];
   const R=reps.flatMap(d=>(d.items||[]).map(x=>({...x,by:d._id}))).sort((a,b)=>String(b.f).localeCompare(String(a.f))).slice(0,30);
   out.push(`<div class="sbox"><b>Reportes (${R.length})</b>${R.map(x=>`<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px"><b>${esc(x.m)}</b> · ${esc(x.tipo)}: ${esc(x.nom||'')}<br><small style="color:var(--mut)">De ${esc(nomOf(x.by))} · ${esc(fdate(x.f))}</small>${x.t?`<div>${esc(x.t)}</div>`:''}</div>`).join('')}</div>`);
-  out.push(`<div class="sbox"><b>Evidencias por revisar (${evRev.length})</b><small style="color:var(--mut)">Aprueba solo si se ve claramente que el trabajo quedó bien. Las aprobadas suben el puntaje del vecino y aparecen en su perfil.</small>${evRev.map(ev=>`<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px"><b>${esc(ev.nomP||nomOf(ev.prov))} · ${esc((CAT[ev.cat]||{}).n||'')}</b><small style="color:var(--mut)">Cliente: ${esc(nomOf(ev.cli))} · ${esc(fdate(ev.f))}</small>${baHtml((ev.antes||[])[0],(ev.despues||[])[0])}<div class="evth">${[...(ev.antes||[]),...(ev.despues||[])].filter(okImg).map(s=>`<img src="${s}" alt="">`).join('')}</div>${ev.nota?`<div style="font-size:14px">${esc(ev.nota)}</div>`:''}<input id="erm-${esc(ev._id)}" maxlength="150" placeholder="Motivo si la rechazas (opcional)"><div class="rowb"><button class="btn" style="flex:1" data-act="eap" data-id="${esc(ev._id)}">Aprobar</button><button class="btn alt" style="flex:1" data-act="erj" data-id="${esc(ev._id)}">Rechazar</button></div></div>`).join('')}</div>`);
+  out.push(`<div class="sbox"><b>Evidencias por revisar (${evRev.length})</b><small style="color:var(--mut)">Aprueba solo si se ve claramente que el trabajo quedó bien. Las aprobadas suben el puntaje del vecino y aparecen en su perfil.</small>${evRev.map(ev=>`<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px"><b>${esc(ev.nomP||nomOf(ev.prov))} · ${esc((CAT[ev.cat]||{}).n||'')}</b><small style="color:var(--mut)">Cliente: ${esc(nomOf(ev.cli))} · ${esc(fdate(ev.f))}</small><small style="color:var(--mut)">📷 ${Array.isArray(ev.tA)&&ev.tA.length?'Antes: '+esc(ev.tA.map(hFoto).join(', '))+' · Después: '+esc((ev.tD||[]).map(hFoto).join(', ')):'Sin hora registrada (evidencia antigua)'}</small>${baHtml((ev.antes||[])[0],(ev.despues||[])[0])}<div class="evth">${[...(ev.antes||[]),...(ev.despues||[])].filter(okImg).map(s=>`<img src="${s}" alt="">`).join('')}</div>${ev.nota?`<div style="font-size:14px">${esc(ev.nota)}</div>`:''}<input id="erm-${esc(ev._id)}" maxlength="150" placeholder="Motivo si la rechazas (opcional)"><div class="rowb"><button class="btn" style="flex:1" data-act="eap" data-id="${esc(ev._id)}">Aprobar</button><button class="btn alt" style="flex:1" data-act="erj" data-id="${esc(ev._id)}">Rechazar</button></div></div>`).join('')}</div>`);
   const V=Object.keys(adm.verificados||{});
   out.push(`<div class="sbox"><b>Verificados (${V.length})</b>${V.map(u=>`<div class="res"><span>${esc(nomOf(u))}</span><button class="lnk" data-act="qver" data-id="${esc(u)}">Quitar</button></div>`).join('')}</div>`);
   $('meAdm').innerHTML=out.join('');
@@ -1014,14 +1020,14 @@ function codeBox(j,P,open){
 setInterval(()=>{for(const el of document.querySelectorAll('[data-exp]')){const ms=+el.dataset.exp-Date.now();el.textContent=mmss(ms);
   if(ms<=0&&!el.dataset.done){el.dataset.done=1;const j=jobs().find(x=>x.key===el.dataset.k);if(!j)continue;if(el.dataset.r==='p'){codV[j.key]=null;verCodigo(j)}else pedirCodigo(j)}}},1000);
 /* Evidencia del trabajo: fotos antes y después que Fixa aprueba */
-function evFormHtml(){const F=evForm&&evF;return `<div class="evb"><b>Sube la evidencia del trabajo</b><small style="color:var(--mut)">Fotos claras del <b>antes</b> y el <b>después</b>, desde el mismo ángulo. Fixa las revisa: si se nota que quedó bien, se aprueban y aparecen en tu perfil.</small>
-  <div><b style="font-size:13px">Antes (1 a 3 fotos)</b><div class="evth" style="margin:6px 0">${evF.a.map((s,i)=>`<img src="${s}" alt="Antes ${i+1}" data-ea="${i}">`).join('')}</div><input type="file" id="evA" accept="image/*" multiple style="font-size:14px"></div>
-  <div><b style="font-size:13px">Después (1 a 3 fotos)</b><div class="evth" style="margin:6px 0">${evF.d.map((s,i)=>`<img src="${s}" alt="Después ${i+1}" data-ed="${i}">`).join('')}</div><input type="file" id="evD" accept="image/*" multiple style="font-size:14px"></div>
+function evFormHtml(){const F=evForm&&evF;return `<div class="evb"><b>Sube la evidencia del trabajo</b><small style="color:var(--mut)">Fotos claras del <b>antes</b> y el <b>después</b>, desde el mismo ángulo. <b>Tómalas con la cámara en el momento del trabajo</b>: Fixa revisa la hora de cada foto y no acepta fotos antiguas ni de otros trabajos. Fixa las revisa: si se nota que quedó bien, se aprueban y aparecen en tu perfil.</small>
+  <div><b style="font-size:13px">Antes (1 a 3 fotos)</b><div class="evth" style="margin:6px 0">${evF.a.map((s,i)=>`<img src="${s}" alt="Antes ${i+1}" data-ea="${i}">`).join('')}</div><label class="btn alt" style="display:inline-block;font-size:14px">📷 Tomar foto del antes<input type="file" id="evA" accept="image/*" capture="environment" style="display:none"></label></div>
+  <div><b style="font-size:13px">Después (1 a 3 fotos)</b><div class="evth" style="margin:6px 0">${evF.d.map((s,i)=>`<img src="${s}" alt="Después ${i+1}" data-ed="${i}">`).join('')}</div><label class="btn alt" style="display:inline-block;font-size:14px">📷 Tomar foto del después<input type="file" id="evD" accept="image/*" capture="environment" style="display:none"></label></div>
   ${evF.a.length&&evF.d.length?baHtml(evF.a[0],evF.d[0]):''}
   <textarea id="evN" rows="2" maxlength="250" placeholder="¿Qué hiciste? Ej: cambié la llave y sellé la fuga">${esc(evF.n||'')}</textarea>
   ${evErr?`<small class="stt bad">${esc(evErr)}</small>`:''}
   <div class="rowb"><button class="btn" style="flex:1" data-act="evsend">Enviar y marcar hecho</button><button class="btn alt" data-act="evcan">Cancelar</button></div></div>`}
-let evF={a:[],d:[],n:''};
+let evF={a:[],d:[],n:'',ta:[],td:[]};
 function evBox(j,P){const ev=evs[j.key];if(!ev)return'';const [l,k]=evSt(ev);
   return `<div class="evb"><div class="rowb" style="justify-content:space-between"><b>Evidencia del trabajo</b><span class="stt ${k}">${esc(l)}</span></div>${baHtml(ev.antes[0],ev.despues[0])}
   ${(ev.antes.length+ev.despues.length)>2?`<div class="evth">${[...ev.antes.map(s=>[s,'Antes']),...ev.despues.map(s=>[s,'Después'])].map(([s,t])=>`<img src="${s}" alt="${t}">`).join('')}</div>`:''}
@@ -1034,8 +1040,25 @@ async function loadPub(id){evPub[id]=evPub[id]||null;if(loadPub[id])return;loadP
   if(detId===id&&shOn('det'))drawDet()}
 $('shTrab').addEventListener('change',async e=>{const t=e.target;if(t.id!=='evA'&&t.id!=='evD')return;const L=t.id==='evA'?evF.a:evF.d;
   const n=$('evN');if(n)evF.n=n.value;evErr='';
-  for(const fl of [...t.files].slice(0,3-L.length)){try{L.push(await shrinkTo(fl,640,.55))}catch(x){evErr='Una foto no se pudo leer.'}}drawTrab()});
-$('shTrab').addEventListener('click',e=>{const i=e.target.dataset.ea??e.target.dataset.ed;if(i==null)return;const n=$('evN');if(n)evF.n=n.value;(e.target.dataset.ea!=null?evF.a:evF.d).splice(+i,1);drawTrab()});
+  const T=t.id==='evA'?evF.ta:evF.td,j=jobs().find(x=>x.key===trKey);
+  for(const fl of [...t.files].slice(0,3-L.length)){try{const r=await fotoReciente(fl,j);if(!r.ok){evErr=r.msg;continue}L.push(await shrinkTo(fl,640,.55));T.push(r.t)}catch(x){evErr='Una foto no se pudo leer.'}}t.value='';drawTrab()});
+/* Fotos recientes: se lee la hora en que la cámara tomó la foto (EXIF); si no viene, la fecha del archivo.
+   Debe ser de las últimas 12 horas y no anterior a la hora acordada del trabajo. */
+const EV_MAX_H=12;
+async function exifFecha(fl){try{const b=new DataView(await fl.slice(0,196608).arrayBuffer());if(b.getUint16(0)!==0xFFD8)return null;let o=2;
+  while(o+4<b.byteLength){const m=b.getUint16(o),L=b.getUint16(o+2);if(m===0xFFE1&&b.getUint32(o+4)===0x45786966){const T=o+10,le=b.getUint16(T)===0x4949,u16=x=>b.getUint16(x,le),u32=x=>b.getUint32(x,le);
+    const tag=(ifd,want)=>{const n=u16(T+ifd);for(let i=0;i<n;i++){const e=T+ifd+2+i*12;if(u16(e)===want)return e}return null};
+    const str=e=>{const off=T+u32(e+8);let r='';for(let i=0;i<19;i++)r+=String.fromCharCode(b.getUint8(off+i));return r};
+    const i0=u32(T+4);let e=null,ex=tag(i0,0x8769);if(ex)e=tag(u32(ex+8),0x9003);if(!e)e=tag(i0,0x0132);if(!e)return null;
+    const q=str(e).match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/);if(!q)return null;return new Date(+q[1],q[2]-1,+q[3],+q[4],+q[5],+q[6]).getTime()}
+   if((m&0xFF00)!==0xFF00)break;o+=2+L}}catch(x){}return null}
+async function fotoReciente(fl,j){const ex=await exifFecha(fl),t=ex||fl.lastModified||0,now=Date.now();
+  if(!t||t>now+15*60000)return{ok:false,msg:'No pudimos leer la hora de esa foto. Tómala de nuevo con la cámara.'};
+  if(now-t>EV_MAX_H*3600000)return{ok:false,msg:'Esa foto es antigua. Tómala ahora con la cámara, durante este trabajo.'};
+  const d=j&&codDesde(j);if(d&&t<+d-45*60000)return{ok:false,msg:'Esa foto es de antes de la hora del trabajo. Tómala ahora con la cámara.'};
+  return{ok:true,t}}
+const hFoto=t=>t?new Date(t).toLocaleString('es-CL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+$('shTrab').addEventListener('click',e=>{const i=e.target.dataset.ea??e.target.dataset.ed;if(i==null)return;const n=$('evN');if(n)evF.n=n.value;(e.target.dataset.ea!=null?evF.a:evF.d).splice(+i,1);(e.target.dataset.ea!=null?evF.ta:evF.td).splice(+i,1);drawTrab()});
 $('shTrab').addEventListener('submit',async e=>{if(e.target.id!=='fCod')return;e.preventDefault();const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;
   const v=($('codIn').value||'').replace(/\D/g,'');if(v.length!==4){codMsg[j.key]='Escribe los 4 números.';return drawTrab()}
   const btn=e.target.querySelector('button');btn.disabled=true;btn.textContent='Verificando…';
@@ -1208,13 +1231,13 @@ document.addEventListener('click',async e=>{
   else if(a==='blk'){try{await setBlk([...new Set([...blk,b.dataset.id])]);closeSh()}catch(x){}}
   else if(a==='unblk'){try{await setBlk(blk.filter(u=>u!==b.dataset.id))}catch(x){}}
   else if(a==='qacc'||a==='qrech'){const j=jobs().find(x=>x.key===b.dataset.key);if(!j||j.prov!==me)return;if(a==='qacc'&&!isVer(me)){openVer();return}if(a==='qacc'&&!conPlan(ofs.find(x=>x._id===me))&&usados(me)>=GRATIS){openSh('plan');drawPlan();return}b.disabled=true;b.textContent=a==='qacc'?'Confirmando…':'Rechazando…';try{await setProv(j.key,{e:a==='qacc'?'aceptado':'rechazado'});if(a==='qacc'){try{await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov},{merge:true})}catch(x){}}}catch(x){b.disabled=false;b.textContent='No se pudo'}}
-  else if(a==='evgo'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;evForm=j.key;evF={a:[],d:[],n:''};evErr='';drawTrab()}
+  else if(a==='evgo'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;evForm=j.key;evF={a:[],d:[],n:'',ta:[],td:[]};evErr='';drawTrab()}
   else if(a==='evcan'){evForm=null;evErr='';drawTrab()}
   else if(a==='evsend'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;evF.n=($('evN')||{}).value||'';
     if(!evF.a.length||!evF.d.length){evErr='Sube al menos una foto del antes y una del después.';drawTrab();return}
     b.disabled=true;b.textContent='Enviando…';
-    try{await db.doc('evidencias/'+j.key).set({prov:me,cli:j._cli,cat:j.cat,antes:evF.a,despues:evF.d,nota:evF.n.trim().slice(0,250),estado:'revision',f:today(),nomP:nomOf(me)});
-      await setProv(j.key,{e:'terminado'});evForm=null;evF={a:[],d:[],n:''};drawTrab()}
+    try{await db.doc('evidencias/'+j.key).set({prov:me,cli:j._cli,cat:j.cat,antes:evF.a,despues:evF.d,tA:evF.ta,tD:evF.td,nota:evF.n.trim().slice(0,250),estado:'revision',f:today(),nomP:nomOf(me)});
+      await setProv(j.key,{e:'terminado'});evForm=null;evF={a:[],d:[],n:'',ta:[],td:[]};drawTrab()}
     catch(x){evErr='No se pudo enviar. Revisa tu conexión o quita una foto.';b.disabled=false;drawTrab()}}
   else if(a==='codped'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;b.disabled=true;b.textContent='Pidiendo…';await pedirCodigo(j)}
   else if(a==='eap'||a==='erj'){if(!owner)return;const ev=evRev.find(x=>x._id===b.dataset.id);if(!ev)return;b.disabled=true;
