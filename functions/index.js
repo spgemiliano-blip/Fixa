@@ -235,7 +235,13 @@ exports.iniciarPagoPlan = onCall({ secrets: [TBK_COMERCIO, TBK_LLAVE] }, async (
   if (!perfil.exists) throw new HttpsError("failed-precondition", "Primero crea tu perfil para ofrecer servicios.");
   const orden = "FX" + Date.now().toString(36).toUpperCase() + crypto.randomBytes(3).toString("hex").toUpperCase(); // máx. 26
   const monto = PLANES[plan].monto;
-  const r = await tbkApi("", "POST", { buy_order: orden, session_id: uid.slice(0, 61), amount: monto, return_url: RETORNO });
+  // El firewall de Transbank a veces rechaza (403) llamadas desde Google Cloud: se reintenta
+  let r = { ok: false, status: 0, data: {} };
+  for (let i = 0; i < 4; i++) {
+    r = await tbkApi("", "POST", { buy_order: orden, session_id: uid.slice(0, 61), amount: monto, return_url: RETORNO });
+    if (r.status !== 403 && r.status !== 0) break;
+    await new Promise((ok) => setTimeout(ok, 1200));
+  }
   if (!r.ok || !r.data.token || !r.data.url) {
     console.error("Transbank crear", r.status, r.data);
     throw new HttpsError("unavailable", "No se pudo iniciar el pago. Intenta de nuevo.");
