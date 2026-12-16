@@ -996,16 +996,11 @@ let codV={},codMsg={};
 const fnc=n=>firebase.app().functions('us-central1').httpsCallable(n);
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 // Desde cuándo se puede pedir el código: 15 minutos antes de la hora acordada (hora local)
-const lleg=j=>{const c=chats[j.key]||{};return !!(j.llegada||c.llegada||c.ausente)};
+const lleg=j=>!!(j.llegada||(chats[j.key]||{}).llegada);
 /* Confirmación del cliente: tiene 24 horas para decir si el trabajo quedó bien; si no responde, se da por bueno */
 const CONF_MS=864e5,esperaCli=ev=>!!ev&&ev.estado!=='rechazado'&&!ev.cliOk&&!!ev.fEnv&&Date.now()-ev.fEnv<CONF_MS;
 const cliSt=ev=>!ev?'':ev.cliOk==='si'?'✓ El cliente confirmó que quedó bien':ev.cliOk==='no'?'⚠ El cliente dice que no quedó bien'+(ev.cliMot?': '+ev.cliMot:''):esperaCli(ev)?'⏳ Esperando que el cliente confirme':'Sin respuesta del cliente en 24 h: se da por bueno';
 let cliErr='';
-function ausBox(j,P,open){if(!open||j.pe!=='aceptado')return'';const ch=chats[j.key]||{};if(j.llegada||ch.llegada)return'';
-  if(ch.ausente)return P?`<div class="note" style="margin:12px 0 0"><b>🏠 El cliente no estará en casa.</b> Haz el trabajo, toma las fotos del antes y el después y toca <b>Hecho</b>. El cliente las revisará desde su celular.</div>`
-    :`<div class="note" style="margin:12px 0 0"><b>🏠 Avisaste que no estarás en casa.</b> Cuando el vecino suba las fotos, revísalas aquí y confirma si quedó bien.<div class="rowb" style="margin-top:8px"><button class="btn alt" data-act="aus0">Sí estaré en casa</button></div></div>`;
-  if(P)return'';
-  return `<div class="rq" style="margin-top:12px;font-size:14px"><b>¿No estarás en casa?</b><span style="color:var(--mut)">Si dejas a alguien de confianza, pide el código igual desde aquí y que esa persona te dicte el código del vecino. Si no habrá nadie, avísalo: el vecino podrá terminar y tú confirmarás con las fotos.</span><div class="rowb" style="margin-top:8px"><button class="btn alt" data-act="aus1">No estaré en casa</button></div></div>`}
 const codDesde=j=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(j.fecha||'')||!/^\d{1,2}:\d{2}$/.test(j.hora||''))return null;const [h,m]=j.hora.split(':').map(Number),d=new Date(+j.fecha.slice(0,4),+j.fecha.slice(5,7)-1,+j.fecha.slice(8,10),h,m);return new Date(d-15*60000)};
 async function verCodigo(j){try{const r=(await fnc('verMiCodigo')({key:j.key})).data||{};codV[j.key]=r.code?{c:r.code,exp:r.exp}:{wait:1};codMsg[j.key]=''}catch(x){codMsg[j.key]=x.message||'No se pudo cargar el código.'}if(shOn('trab'))drawTrab()}
 async function pedirCodigo(j){codMsg[j.key]='';try{const r=(await fnc('pedirCodigo')({key:j.key})).data||{};codV[j.key]={exp:r.exp}}catch(x){codMsg[j.key]=x.message||'No se pudo pedir el código.'}if(shOn('trab'))drawTrab()}
@@ -1089,7 +1084,7 @@ function drawTrab(){
   let act='';
   const nv=P&&open&&!j.pe&&!isVer(me),np=P&&open&&!j.pe&&!nv&&!conPlan(ofs.find(x=>x._id===me))&&usados(me)>=GRATIS;
   if(P&&open&&!j.pe)act=np?btn('plan','Ver planes')+btn('trech','Rechazar','alt'):nv?btn('ver','🪪 Verificar mi identidad')+btn('trech','Rechazar','alt'):btn('tacc','Confirmar')+btn('trech','Rechazar','alt');
-  if(P&&open&&j.pe==='aceptado')act=lleg(j)?btn('evgo','✅ Hecho'):`<small style="color:var(--mut);flex-basis:100%">🔐 Podrás marcar <b>Hecho</b> cuando el cliente ingrese tu código de llegada (o avise que no estará en casa). Así Fixa confirma que el trabajo se hizo de verdad.</small>`;
+  if(P&&open&&j.pe==='aceptado')act=lleg(j)?btn('evgo','✅ Hecho'):`<small style="color:var(--mut);flex-basis:100%">🔐 Podrás marcar <b>Hecho</b> cuando el cliente ingrese tu código de llegada. Así Fixa confirma que el trabajo se hizo de verdad.</small>`;
   if(!P&&open&&j.pe!=='terminado')act=btn('tcanc','Cancelar solicitud','alt');
   const mr=myRev[j.prov],nomP=o?o.nombre:nomOf(j.prov),fin=j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado');
   const evJ=evs[j.key],espC=!P&&esperaCli(evJ);
@@ -1108,7 +1103,6 @@ function drawTrab(){
   <div class="rq" style="margin-top:12px;font-size:14px">${j.cuando?`<div><b>Cuándo:</b> ${esc(j.cuando)}</div>`:''}${j.sector?`<div><b>Sector:</b> ${esc(j.sector)}</div>`:''}${j.detalle?`<div><b>Detalle:</b> ${esc(j.detalle)}</div>`:''}<div><b>Pago:</b> ${esc(pay)}</div></div>
   ${hint?`<div class="note" style="margin:12px 0 0">${hint}</div>`:''}
   ${codeBox(j,P,open)}
-  ${ausBox(j,P,open)}
   ${evForm===j.key?evFormHtml():act?`<div class="rowb" style="margin-top:12px;flex-wrap:wrap">${act}</div>`:''}
   ${evBox(j,P)}
   ${talk&&P&&!ch.tel&&!ch.telNo&&isVer(j.prov)&&isVer(j._cli)?`<div class="rq" style="margin-top:12px;font-size:14px"><b>📱 ¿Quieres compartir tu WhatsApp con ${esc(j.nomCli||'el cliente')}?</b><span style="color:var(--mut)">Es opcional. Si prefieres, pueden coordinar todo por el chat de la app y compartirlo más adelante.</span><div class="rowb" style="margin-top:8px"><button class="btn" style="flex:1" data-act="wsi">Sí, compartir</button><button class="btn alt" style="flex:1" data-act="wno">No por ahora</button></div></div>`:''}
@@ -1248,8 +1242,6 @@ document.addEventListener('click',async e=>{
   else if(a==='unblk'){try{await setBlk(blk.filter(u=>u!==b.dataset.id))}catch(x){}}
   else if(a==='qacc'||a==='qrech'){const j=jobs().find(x=>x.key===b.dataset.key);if(!j||j.prov!==me)return;if(a==='qacc'&&!isVer(me)){openVer();return}if(a==='qacc'&&!conPlan(ofs.find(x=>x._id===me))&&usados(me)>=GRATIS){openSh('plan');drawPlan();return}b.disabled=true;b.textContent=a==='qacc'?'Confirmando…':'Rechazando…';try{await setProv(j.key,{e:a==='qacc'?'aceptado':'rechazado'});if(a==='qacc'){try{await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov},{merge:true})}catch(x){}}}catch(x){b.disabled=false;b.textContent='No se pudo'}}
   else if(a==='evgo'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;if(j.pe==='aceptado'&&!lleg(j)){drawTrab();return}evForm=j.key;evF={a:[],d:[],n:'',ta:[],td:[]};evErr='';drawTrab()}
-  else if(a==='aus1'||a==='aus0'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;if(a==='aus1'&&!confirm('¿Confirmas que no estarás en casa? El vecino podrá terminar sin código de llegada y tú confirmarás con las fotos.'))return;
-    try{await db.doc('chats/'+j.key).update({ausente:a==='aus1'})}catch(x){}drawTrab()}
   else if(a==='cok'||a==='cno'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;const m=(($('cMot')||{}).value||'').trim().slice(0,150);
     if(a==='cno'&&!m){cliErr='Cuéntanos brevemente qué no quedó bien.';drawTrab();return}cliErr='';b.disabled=true;
     try{await db.doc('evidencias/'+j.key).update(a==='cok'?{cliOk:'si',cliF:Date.now()}:{cliOk:'no',cliMot:m,cliF:Date.now()})}catch(x){cliErr='No se pudo guardar. Intenta de nuevo.';b.disabled=false}drawTrab()}
