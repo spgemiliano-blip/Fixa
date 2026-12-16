@@ -6,7 +6,10 @@ admin.initializeApp();
 const db = admin.firestore();
 const DIDIT_API_KEY = defineSecret("DIDIT_API_KEY");
 const DIDIT_WEBHOOK_SECRET = defineSecret("DIDIT_WEBHOOK_SECRET");
-const WORKFLOW_ID = "f5e57ddc-de62-434d-93ef-478a806128f2";
+// Producción (fixaapp.cl) usa el workflow Live "Basic KYC" (solo Chile: cédula y licencia); el sitio de pruebas usa el de Sandbox.
+const WORKFLOW_ID = (process.env.GCLOUD_PROJECT || "fixa-42cbb") === "fixa-42cbb"
+  ? "34fb6512-e785-4e5c-a78e-441e56aad578"
+  : "f5e57ddc-de62-434d-93ef-478a806128f2";
 const PROYECTO = process.env.GCLOUD_PROJECT || "fixa-42cbb";
 // Sitio al que vuelve la persona: el real o el de pruebas
 const SITIO = PROYECTO === "fixa-42cbb" ? "https://fixaapp.cl" : "https://fixa-qa.netlify.app";
