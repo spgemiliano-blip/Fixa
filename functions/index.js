@@ -20,6 +20,11 @@ exports.crearVerificacion = onCall({ secrets: [DIDIT_API_KEY] }, async (req) => 
   const ref = db.collection("verificaciones").doc(uid);
   const actual = await ref.get();
   if (actual.exists && actual.data().estado === "Approved") return { yaVerificado: true };
+  // En fixaapp.cl nunca se permite la llave de prueba de Didit (sandbox deja elegir el resultado)
+  if (PROYECTO === "fixa-42cbb" && DIDIT_API_KEY.value().trim().startsWith("sk_test_")) {
+    console.error("Didit: llave de prueba en producción");
+    throw new HttpsError("failed-precondition", "La verificación no está disponible en este momento.");
+  }
   const r = await fetch("https://verification.didit.me/v3/session/", {
     method: "POST",
     headers: { "x-api-key": DIDIT_API_KEY.value().trim(), "Content-Type": "application/json" },
