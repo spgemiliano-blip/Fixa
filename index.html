@@ -890,7 +890,7 @@ function renderAdm(){
   const out=[];
   const R=reps.flatMap(d=>(d.items||[]).map(x=>({...x,by:d._id}))).sort((a,b)=>String(b.f).localeCompare(String(a.f))).slice(0,30);
   out.push(`<div class="sbox"><b>Reportes (${R.length})</b>${R.map(x=>`<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px"><b>${esc(x.m)}</b> · ${esc(x.tipo)}: ${esc(x.nom||'')}<br><small style="color:var(--mut)">De ${esc(nomOf(x.by))} · ${esc(fdate(x.f))}</small>${x.t?`<div>${esc(x.t)}</div>`:''}</div>`).join('')}</div>`);
-  out.push(`<div class="sbox"><b>Evidencias por revisar (${evRev.length})</b><small style="color:var(--mut)">Aprueba solo si se ve claramente que el trabajo quedó bien. Las aprobadas suben el puntaje del vecino y aparecen en su perfil.</small>${evRev.map(ev=>`<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px"><b>${esc(ev.nomP||nomOf(ev.prov))} · ${esc((CAT[ev.cat]||{}).n||'')}</b><small style="color:var(--mut)">Cliente: ${esc(nomOf(ev.cli))} · ${esc(fdate(ev.f))}</small><small style="color:var(--mut)">📷 ${Array.isArray(ev.tA)&&ev.tA.length?'Antes: '+esc(ev.tA.map(hFoto).join(', '))+' · Después: '+esc((ev.tD||[]).map(hFoto).join(', ')):'Sin hora registrada (evidencia antigua)'}</small>${baHtml((ev.antes||[])[0],(ev.despues||[])[0])}<div class="evth">${[...(ev.antes||[]),...(ev.despues||[])].filter(okImg).map(s=>`<img src="${s}" alt="">`).join('')}</div>${ev.nota?`<div style="font-size:14px">${esc(ev.nota)}</div>`:''}<input id="erm-${esc(ev._id)}" maxlength="150" placeholder="Motivo si la rechazas (opcional)"><div class="rowb"><button class="btn" style="flex:1" data-act="eap" data-id="${esc(ev._id)}">Aprobar</button><button class="btn alt" style="flex:1" data-act="erj" data-id="${esc(ev._id)}">Rechazar</button></div></div>`).join('')}</div>`);
+  out.push(`<div class="sbox"><b>Evidencias por revisar (${evRev.length})</b><small style="color:var(--mut)">Aprueba solo si se ve claramente que el trabajo quedó bien. Las aprobadas suben el puntaje del vecino y aparecen en su perfil.</small>${evRev.slice().sort((x,y)=>(y.cliOk==='no')-(x.cliOk==='no')).map(ev=>`<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px"><b>${esc(ev.nomP||nomOf(ev.prov))} · ${esc((CAT[ev.cat]||{}).n||'')}</b><small style="color:var(--mut)">Cliente: ${esc(nomOf(ev.cli))} · ${esc(fdate(ev.f))}</small><small style="font-weight:700;color:${ev.cliOk==='no'?'#b3261e':ev.cliOk==='si'?'#0a6b43':'var(--mut)'}">${esc(ev.fEnv||ev.cliOk?cliSt(ev):'Evidencia antigua, sin confirmación del cliente')}</small><small style="color:var(--mut)">📷 ${Array.isArray(ev.tA)&&ev.tA.length?'Antes: '+esc(ev.tA.map(hFoto).join(', '))+' · Después: '+esc((ev.tD||[]).map(hFoto).join(', ')):'Sin hora registrada (evidencia antigua)'}</small>${baHtml((ev.antes||[])[0],(ev.despues||[])[0])}<div class="evth">${[...(ev.antes||[]),...(ev.despues||[])].filter(okImg).map(s=>`<img src="${s}" alt="">`).join('')}</div>${ev.nota?`<div style="font-size:14px">${esc(ev.nota)}</div>`:''}<input id="erm-${esc(ev._id)}" maxlength="150" placeholder="Motivo si la rechazas (opcional)"><div class="rowb"><button class="btn" style="flex:1" data-act="eap" data-id="${esc(ev._id)}">Aprobar</button><button class="btn alt" style="flex:1" data-act="erj" data-id="${esc(ev._id)}">Rechazar</button></div></div>`).join('')}</div>`);
   const V=Object.keys(adm.verificados||{});
   out.push(`<div class="sbox"><b>Verificados (${V.length})</b>${V.map(u=>`<div class="res"><span>${esc(nomOf(u))}</span><button class="lnk" data-act="qver" data-id="${esc(u)}">Quitar</button></div>`).join('')}</div>`);
   $('meAdm').innerHTML=out.join('');
@@ -997,6 +997,10 @@ const fnc=n=>firebase.app().functions('us-central1').httpsCallable(n);
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 // Desde cuándo se puede pedir el código: 15 minutos antes de la hora acordada (hora local)
 const lleg=j=>!!(j.llegada||(chats[j.key]||{}).llegada);
+/* Confirmación del cliente: tiene 24 horas para decir si el trabajo quedó bien; si no responde, se da por bueno */
+const CONF_MS=864e5,esperaCli=ev=>!!ev&&ev.estado!=='rechazado'&&!ev.cliOk&&!!ev.fEnv&&Date.now()-ev.fEnv<CONF_MS;
+const cliSt=ev=>!ev?'':ev.cliOk==='si'?'✓ El cliente confirmó que quedó bien':ev.cliOk==='no'?'⚠ El cliente dice que no quedó bien'+(ev.cliMot?': '+ev.cliMot:''):esperaCli(ev)?'⏳ Esperando que el cliente confirme':'Sin respuesta del cliente en 24 h: se da por bueno';
+let cliErr='';
 const codDesde=j=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(j.fecha||'')||!/^\d{1,2}:\d{2}$/.test(j.hora||''))return null;const [h,m]=j.hora.split(':').map(Number),d=new Date(+j.fecha.slice(0,4),+j.fecha.slice(5,7)-1,+j.fecha.slice(8,10),h,m);return new Date(d-15*60000)};
 async function verCodigo(j){try{const r=(await fnc('verMiCodigo')({key:j.key})).data||{};codV[j.key]=r.code?{c:r.code,exp:r.exp}:{wait:1};codMsg[j.key]=''}catch(x){codMsg[j.key]=x.message||'No se pudo cargar el código.'}if(shOn('trab'))drawTrab()}
 async function pedirCodigo(j){codMsg[j.key]='';try{const r=(await fnc('pedirCodigo')({key:j.key})).data||{};codV[j.key]={exp:r.exp}}catch(x){codMsg[j.key]=x.message||'No se pudo pedir el código.'}if(shOn('trab'))drawTrab()}
@@ -1034,7 +1038,10 @@ function evBox(j,P){const ev=evs[j.key];if(!ev)return'';const [l,k]=evSt(ev);
   ${(ev.antes.length+ev.despues.length)>2?`<div class="evth">${[...ev.antes.map(s=>[s,'Antes']),...ev.despues.map(s=>[s,'Después'])].map(([s,t])=>`<img src="${s}" alt="${t}">`).join('')}</div>`:''}
   ${ev.nota?`<div style="font-size:14px">${esc(ev.nota)}</div>`:''}
   ${ev.estado==='rechazado'?`<small style="color:var(--mut)">${ev.motivo?'Motivo: '+esc(ev.motivo)+'. ':''}${P?'Sube fotos más claras para que Fixa lo apruebe.':''}</small>${P?'<button class="btn alt" data-act="evgo">Subir nueva evidencia</button>':''}`:''}
-  ${ev.estado==='revision'?`<small style="color:var(--mut)">${P?'Fixa revisará tus fotos pronto.':'Fixa está revisando que el trabajo haya quedado bien.'}</small>`:''}</div>`}
+  ${ev.estado!=='rechazado'&&(ev.fEnv||ev.cliOk)?`<small style="font-weight:700">${esc(cliSt(ev))}</small>`:''}
+  ${!P&&esperaCli(ev)?`<div style="display:grid;gap:8px"><b>¿El trabajo quedó bien?</b><input id="cMot" maxlength="150" placeholder="Si no quedó bien, cuéntanos qué pasó (opcional)"><div class="rowb"><button class="btn" style="flex:1" data-act="cok">👍 Sí, quedó bien</button><button class="btn alt" style="flex:1" data-act="cno">👎 No quedó bien</button></div>${cliErr?`<small class="stt bad">${esc(cliErr)}</small>`:''}</div>`:''}
+  ${ev.estado==='revision'&&!esperaCli(ev)?`<small style="color:var(--mut)">${P?'Fixa revisará tus fotos pronto.':ev.cliOk==='no'?'Le avisamos a Fixa y revisará el caso.':'Gracias. Fixa revisa las fotos antes de mostrarlas en el perfil.'}</small>`:''}
+  ${ev.estado==='revision'&&P&&esperaCli(ev)?`<small style="color:var(--mut)">El cliente tiene 24 horas para confirmar; si no responde, se da por bueno.</small>`:''}</div>`}
 async function loadPub(id){evPub[id]=evPub[id]||null;if(loadPub[id])return;loadPub[id]=1;
   try{const s=await db.collection('evidencias').where('prov','==',id).where('estado','==','aprobado').limit(20).get();
    evPub[id]=s.docs.map(d=>d.data()).filter(e=>e&&Array.isArray(e.antes)&&Array.isArray(e.despues)).sort((a,b)=>String(b.fa||b.f).localeCompare(String(a.fa||a.f)))}catch(x){evPub[id]=[]}
@@ -1080,12 +1087,14 @@ function drawTrab(){
   if(P&&open&&j.pe==='aceptado')act=lleg(j)?btn('evgo','✅ Hecho'):`<small style="color:var(--mut);flex-basis:100%">🔐 Podrás marcar <b>Hecho</b> cuando el cliente ingrese tu código de llegada. Así Fixa confirma que el trabajo se hizo de verdad.</small>`;
   if(!P&&open&&j.pe!=='terminado')act=btn('tcanc','Cancelar solicitud','alt');
   const mr=myRev[j.prov],nomP=o?o.nombre:nomOf(j.prov),fin=j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado');
-  if(!P&&fin&&o&&!mr)act=`<button class="btn full" data-act="calif" data-id="${esc(j.prov)}">⭐ Califica a ${esc(nomP)}</button>`;
+  const evJ=evs[j.key],espC=!P&&esperaCli(evJ);
+  if(!P&&fin&&o&&!mr&&!espC)act=`<button class="btn full" data-act="calif" data-id="${esc(j.prov)}">⭐ Califica a ${esc(nomP)}</button>`;
   if(!P&&fin&&mr)act=(mr.e>=4?`<a class="btn full" href="${esc(recLink(j,o))}" target="_blank" rel="noopener">📣 Recomendar a ${esc(nomP)}</a>`:'')+`<button class="btn alt full" style="margin-top:8px" data-act="calif" data-id="${esc(j.prov)}">Tu reseña: ${'★'.repeat(mr.e)} · Editar</button>`;
   const hint=np?`<b>Ya aceptaste tus ${GRATIS} trabajos gratis.</b> Para aceptar este y más trabajos, activa un plan: Fix Activo (${clp(PLANES.pro.p)} al mes) o Fix Top (${clp(PLANES.dst.p)} al mes, apareces entre los primeros). Sin cobros automáticos.`
    :nv?'<b>Antes de aceptar este trabajo, verifica tu identidad.</b> Toma unos 2 minutos: una foto de tu cédula y una selfie. Así el cliente sabe que eres tú y confía en ti. Después vuelve aquí y toca Confirmar.'
    :P&&open&&j.pe==='aceptado'?(isPast(j)?'⏰ Ya pasó la hora acordada. <b>Recuerda marcar como hecho tu trabajo cuando ya lo tengas listo.</b>':'Cuando termines, toca <b>Hecho</b> y sube fotos del antes y el después. Fixa las revisa y suman a tu puntaje de confianza.')
    :!P&&open&&j.pe==='aceptado'?'<b>Pendiente.</b> '+esc(nomP)+' marcará el trabajo como hecho cuando termine; luego podrás calificar el servicio.'
+   :espC?esc(nomP)+' terminó y subió fotos del antes y el después. <b>Revísalas abajo y confirma si el trabajo quedó bien.</b> Tienes 24 horas; si no respondes, se da por bueno.'
    :!P&&fin&&!mr?esc(nomP)+' marcó el trabajo como <b>hecho</b>. Te invitamos a calificar el servicio.':'';
   const pay='Lo acuerdan entre ustedes por el chat (efectivo, transferencia u otro)';
   const ambos=isVer(j.prov)&&isVer(j._cli),w=!P&&ch.tel&&ambos?wa(ch.tel,'Hola, te escribo por el servicio de Fixa.'):'';
@@ -1233,11 +1242,14 @@ document.addEventListener('click',async e=>{
   else if(a==='unblk'){try{await setBlk(blk.filter(u=>u!==b.dataset.id))}catch(x){}}
   else if(a==='qacc'||a==='qrech'){const j=jobs().find(x=>x.key===b.dataset.key);if(!j||j.prov!==me)return;if(a==='qacc'&&!isVer(me)){openVer();return}if(a==='qacc'&&!conPlan(ofs.find(x=>x._id===me))&&usados(me)>=GRATIS){openSh('plan');drawPlan();return}b.disabled=true;b.textContent=a==='qacc'?'Confirmando…':'Rechazando…';try{await setProv(j.key,{e:a==='qacc'?'aceptado':'rechazado'});if(a==='qacc'){try{await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov},{merge:true})}catch(x){}}}catch(x){b.disabled=false;b.textContent='No se pudo'}}
   else if(a==='evgo'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;if(j.pe==='aceptado'&&!lleg(j)){drawTrab();return}evForm=j.key;evF={a:[],d:[],n:'',ta:[],td:[]};evErr='';drawTrab()}
+  else if(a==='cok'||a==='cno'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;const m=(($('cMot')||{}).value||'').trim().slice(0,150);
+    if(a==='cno'&&!m){cliErr='Cuéntanos brevemente qué no quedó bien.';drawTrab();return}cliErr='';b.disabled=true;
+    try{await db.doc('evidencias/'+j.key).update(a==='cok'?{cliOk:'si',cliF:Date.now()}:{cliOk:'no',cliMot:m,cliF:Date.now()})}catch(x){cliErr='No se pudo guardar. Intenta de nuevo.';b.disabled=false}drawTrab()}
   else if(a==='evcan'){evForm=null;evErr='';drawTrab()}
   else if(a==='evsend'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;evF.n=($('evN')||{}).value||'';
     if(!evF.a.length||!evF.d.length){evErr='Sube al menos una foto del antes y una del después.';drawTrab();return}
     b.disabled=true;b.textContent='Enviando…';
-    try{await db.doc('evidencias/'+j.key).set({prov:me,cli:j._cli,cat:j.cat,antes:evF.a,despues:evF.d,tA:evF.ta,tD:evF.td,nota:evF.n.trim().slice(0,250),estado:'revision',f:today(),nomP:nomOf(me)});
+    try{await db.doc('evidencias/'+j.key).set({prov:me,cli:j._cli,cat:j.cat,antes:evF.a,despues:evF.d,tA:evF.ta,tD:evF.td,fEnv:Date.now(),nota:evF.n.trim().slice(0,250),estado:'revision',f:today(),nomP:nomOf(me)});
       await setProv(j.key,{e:'terminado'});evForm=null;evF={a:[],d:[],n:'',ta:[],td:[]};drawTrab()}
     catch(x){evErr='No se pudo enviar. Revisa tu conexión o quita una foto.';b.disabled=false;drawTrab()}}
   else if(a==='codped'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;b.disabled=true;b.textContent='Pidiendo…';await pedirCodigo(j)}
