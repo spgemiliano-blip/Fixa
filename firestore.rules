@@ -43,13 +43,13 @@ service cloud.firestore {
     // Pedidos publicados
     match /pedidos/{uid} {
       allow read: if true;
-      allow write: if isMe(uid) || isAdmin();
+      allow write: if (isMe(uid) && !banned()) || isAdmin();
     }
 
     // Reseñas
     match /resenas/{uid} {
       allow read: if true;
-      allow write: if isMe(uid);
+      allow write: if isMe(uid) && !banned();
     }
 
     // Estado general (verificados, etc.)
@@ -75,20 +75,23 @@ service cloud.firestore {
     // Respuestas del vecino a sus solicitudes: solo con la identidad verificada puede aceptar trabajos
     match /resp/{uid} {
       allow read: if signed();
-      allow write: if isMe(uid) && verified(uid);
+      allow write: if isMe(uid) && verified(uid) && !banned();
     }
 
     // Chats: solo el cliente y el vecino de ese servicio. Solo funcionan si los dos tienen la identidad verificada.
     match /chats/{id} {
       allow read, delete: if signed()
         && (resource.data.cli == request.auth.uid || resource.data.prov == request.auth.uid);
-      allow create: if signed()
+      // La llegada y el vencimiento del código solo los escribe el servidor (verificarCodigo / pedirCodigo)
+      allow create: if signed() && !banned()
         && (request.resource.data.cli == request.auth.uid || request.resource.data.prov == request.auth.uid)
+        && !('llegada' in request.resource.data) && !('codExp' in request.resource.data)
         && verified(request.resource.data.prov) && verified(request.resource.data.cli);
-      allow update: if signed()
+      allow update: if signed() && !banned()
         && (resource.data.cli == request.auth.uid || resource.data.prov == request.auth.uid)
         && request.resource.data.cli == resource.data.cli
         && request.resource.data.prov == resource.data.prov
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['llegada', 'codExp'])
         && verified(resource.data.prov) && verified(resource.data.cli);
     }
 
@@ -120,14 +123,16 @@ service cloud.firestore {
         || isAdmin();
       allow create: if signed() && !banned()
         && request.resource.data.prov == request.auth.uid
-        && request.resource.data.estado == 'revision';
+        && request.resource.data.estado == 'revision'
+        && !('cliOk' in request.resource.data) && !('cliMot' in request.resource.data) && !('cliF' in request.resource.data);
       allow update: if isAdmin()
         || (signed() && !banned()
             && resource.data.prov == request.auth.uid
             && resource.data.estado != 'aprobado'
             && request.resource.data.prov == resource.data.prov
             && request.resource.data.cli == resource.data.cli
-            && request.resource.data.estado == 'revision')
+            && request.resource.data.estado == 'revision'
+            && !('cliOk' in request.resource.data) && !('cliMot' in request.resource.data) && !('cliF' in request.resource.data))
         || (signed() && !banned()
             && resource.data.cli == request.auth.uid
             && !('cliOk' in resource.data)
