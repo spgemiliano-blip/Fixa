@@ -503,3 +503,237 @@ exports.verificarCodigo = onCall(async (req) => {
     return { ok: true };
   });
 });
+
+/* ===== Privacidad y reglas que valida el servidor =====
+   - Cada cliente ve solo sus solicitudes (trabajos/{cli}); cada vecino ve solo las suyas en bandeja/{prov}.
+   - Las respuestas del vecino llegan al cliente en miresp/{cli} (también las ofertas a sus pedidos).
+   - stats/{prov} es público y solo tiene contadores y horas ocupadas (sin datos de clientes).
+   - Aceptar, rechazar y terminar trabajos, dejar reseñas y eliminar la cuenta pasan por el servidor. */
+const { onDocumentWrittenWithAuthContext } = require("firebase-functions/v2/firestore");
+const FV = admin.firestore.FieldValue;
+const GRATIS = 2;
+const hoyCL = () => horaChile(new Date()).slice(0, 10);
+const planActivo = (o) => ["pro", "dst"].some((k) => o && typeof o[k] === "string" && o[k] >= hoyCL());
+async function esVerificado(uid) {
+  const v = await db.doc("verificaciones/" + uid).get();
+  if (v.exists && v.data().verificado === true) return true;
+  const a = await db.doc("admin/estado").get();
+  return !!(a.exists && (a.data().verificados || {})[uid] != null);
+}
+async function estaSuspendido(uid) {
+  const s = await db.doc("sanciones/" + uid).get();
+  if (!s.exists) return false;
+  const d = s.data(), h = d.hasta && typeof d.hasta.toMillis === "function" ? d.hasta.toMillis() : (+d.hasta || 0);
+  return d.eliminado === true || h > Date.now();
+}
+
+// Insultos: la misma lista que usa la app
+const BADW = ["conchetumare","conchetumadre","conchatumare","conchesumare","conchasumare","ctm","csm","culiao","culiado","culiaos","culia","qliao","qlia","qlo","ql","hdp","puta","puto","putas","putos","maricon","maricones","maraco","maracos","mierda","chucha","aweonao","aweonado","ahueonao","ahuevonado","imbecil","imbeciles","idiota","idiotas","estupido","estupida","pendejo","pendeja","cabron","cabrones","pelotudo","boludo","mongolico","gilipollas","chupala","chupalo","sacowea","tarado","tarada"];
+const BADC = ["conchetumare","conchetumadre","conchatumare","hijodeputa","hijosdeputa","sacodewea","tontoweon","weonculiao","chupalapico","metetelo"];
+const normT = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const leetT = (x) => normT(x).replace(/[0]/g, "o").replace(/[1!|]/g, "i").replace(/3/g, "e").replace(/[4@]/g, "a").replace(/[5$]/g, "s").replace(/7/g, "t");
+const BADR = BADW.map((w) => new RegExp("^" + [...w].map((c) => c + "+").join("") + "$"));
+const BADCR = BADC.map((w) => new RegExp([...w].map((c) => c + "+").join("")));
+function esInsulto(t) {
+  const tk = leetT(t).split(/[^a-zñ]+/).filter(Boolean), all = tk.join("");
+  return tk.some((x) => BADR.some((r) => r.test(x))) || BADCR.some((r) => r.test(all));
+}
+// Suspensión: 7 días; a la tercera vez la cuenta sale de Fixa
+async function sancionar(uid) {
+  if (!uid) return;
+  const ref = db.doc("sanciones/" + uid);
+  const n = await db.runTransaction(async (t) => {
+    const s = await t.get(ref), k = ((s.exists && s.data().strikes) || 0) + 1;
+    t.set(ref, { strikes: k, hasta: admin.firestore.Timestamp.fromMillis(Date.now() + 7 * 864e5), eliminado: k >= 3, f: hoyCL(), servidor: true });
+    return k;
+  });
+  if (n >= 3) await db.doc("ofertas/" + uid).delete().catch(() => {});
+  console.log("Sanción", uid, n);
+}
+
+// Cuenta los trabajos aceptados, terminados y las horas ocupadas de un vecino
+async function contar(prov) {
+  const [b, r] = await Promise.all([db.doc("bandeja/" + prov).get(), db.doc("resp/" + prov).get()]);
+  const items = (b.exists && b.data().items) || {}, t = (r.exists && r.data().t) || {}, hoy = hoyCL();
+  let aceptados = 0, hechos = 0; const ocupado = [];
+  for (const [k, j] of Object.entries(items)) {
+    if (!j || j.estado === "cancelado") continue;
+    const e = (t[k] || {}).e || "";
+    if (e === "aceptado" || e === "terminado") aceptados++;
+    if (e === "terminado") hechos++;
+    if (j.estado === "activo" && e !== "rechazado" && e !== "terminado" && /^\d{4}-\d{2}-\d{2}$/.test(j.fecha || "") && j.fecha >= hoy && j.hora)
+      ocupado.push(j.fecha + " " + j.hora);
+  }
+  return { aceptados, hechos, ocupado: ocupado.slice(0, 200) };
+}
+async function recalcularStats(prov) {
+  const c = await contar(prov);
+  const ll = await db.collection("chats").where("prov", "==", prov).where("llegada", "==", true).count().get();
+  await db.doc("stats/" + prov).set({ ...c, llegadas: ll.data().count, act: FV.serverTimestamp() });
+}
+
+// El cliente pide, cambia o cancela: se copia a la bandeja de cada vecino
+exports.sincronizarBandeja = onDocumentWritten("trabajos/{cli}", async (ev) => {
+  const cli = ev.params.cli;
+  const antes = (ev.data.before.exists && ev.data.before.data().items) || [];
+  const ahora = (ev.data.after.exists && ev.data.after.data().items) || [];
+  const provs = new Set([...antes, ...ahora].filter((j) => j && j.prov && j.prov !== cli).map((j) => String(j.prov)));
+  for (const prov of provs) {
+    const mios = {};
+    for (const j of ahora) if (j && j.id && j.prov === prov) mios[cli + "~" + j.id] = { ...j, _cli: cli };
+    const ref = db.doc("bandeja/" + prov);
+    await db.runTransaction(async (t) => {
+      const s = await t.get(ref), items = { ...((s.exists && s.data().items) || {}) };
+      for (const k of Object.keys(items)) if (k.startsWith(cli + "~")) delete items[k];
+      Object.assign(items, mios);
+      t.set(ref, { items });
+    });
+    await recalcularStats(prov);
+  }
+});
+
+// El vecino responde u ofrece ayuda: se copia al cliente (sin exponer al resto)
+exports.sincronizarResp = onDocumentWritten("resp/{prov}", async (ev) => {
+  const prov = ev.params.prov;
+  const A = ev.data.before.exists ? ev.data.before.data() : {}, D = ev.data.after.exists ? ev.data.after.data() : {};
+  const tA = A.t || {}, tD = D.t || {}, porCli = {};
+  for (const k of new Set([...Object.keys(tA), ...Object.keys(tD)])) {
+    if (JSON.stringify(tA[k]) === JSON.stringify(tD[k])) continue;
+    const cli = k.split("~")[0]; if (!cli || cli === prov) continue;
+    (porCli[cli] = porCli[cli] || {})[k] = tD[k] ? { e: String(tD[k].e || ""), prov } : FV.delete();
+  }
+  for (const [cli, m] of Object.entries(porCli)) await db.doc("miresp/" + cli).set({ t: m }, { merge: true });
+  const oA = A.ofp || {}, oD = D.ofp || {};
+  for (const k of new Set([...Object.keys(oA), ...Object.keys(oD)])) {
+    if (JSON.stringify(oA[k]) === JSON.stringify(oD[k])) continue;
+    const owner = k.split("~")[0]; if (!owner || owner === prov) continue;
+    let val = FV.delete();
+    if (oD[k]) {
+      const txt = String(oD[k].t || "").slice(0, 500);
+      if (esInsulto(txt)) await sancionar(prov); else val = { t: txt, f: String(oD[k].f || "") };
+    }
+    await db.doc("miresp/" + owner).set({ ofp: { [k]: { [prov]: val } } }, { merge: true });
+  }
+  if (Object.keys(porCli).length && ev.data.after.exists) await recalcularStats(prov);
+});
+
+// Aceptar, rechazar o terminar un trabajo (el vecino)
+exports.responderTrabajo = onCall(async (req) => {
+  const uid = req.auth && req.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
+  const key = String((req.data || {}).key || ""), accion = String((req.data || {}).accion || "");
+  if (!["aceptar", "rechazar", "terminar"].includes(accion)) throw new HttpsError("invalid-argument", "Acción no válida.");
+  const i = key.indexOf("~"); if (i < 1) throw new HttpsError("invalid-argument", "Trabajo no válido.");
+  const cli = key.slice(0, i), id = key.slice(i + 1);
+  const tb = await db.doc("trabajos/" + cli).get();
+  const j = ((tb.exists && tb.data().items) || []).find((x) => x && x.id === id);
+  if (!j || j.prov !== uid || cli === uid) throw new HttpsError("permission-denied", "Este trabajo no es tuyo.");
+  if (j.estado !== "activo") throw new HttpsError("failed-precondition", "Este trabajo ya no está activo.");
+  if (await estaSuspendido(uid)) throw new HttpsError("permission-denied", "Tu cuenta está suspendida por usar insultos.");
+  const ref = db.doc("resp/" + uid), r = await ref.get();
+  const e = (((r.exists && r.data().t) || {})[key] || {}).e || "";
+  let nuevo;
+  if (accion === "aceptar") {
+    if (e) throw new HttpsError("failed-precondition", "Ya respondiste este trabajo.");
+    if (!(await esVerificado(uid))) throw new HttpsError("failed-precondition", "Verifica tu identidad para aceptar trabajos.", { motivo: "verificar" });
+    const o = await db.doc("ofertas/" + uid).get();
+    if (!planActivo(o.exists ? o.data() : null) && (await contar(uid)).aceptados >= GRATIS)
+      throw new HttpsError("failed-precondition", `Ya usaste tus ${GRATIS} trabajos gratis. Activa un plan para aceptar más.`, { motivo: "plan" });
+    nuevo = "aceptado";
+  } else if (accion === "rechazar") {
+    if (e === "terminado") throw new HttpsError("failed-precondition", "Este trabajo ya está terminado.");
+    nuevo = "rechazado";
+  } else {
+    if (e !== "aceptado") throw new HttpsError("failed-precondition", "Primero tienes que aceptar el trabajo.");
+    const ch = await db.doc("chats/" + key).get();
+    if (!(ch.exists && ch.data().llegada === true)) throw new HttpsError("failed-precondition", "El cliente todavía no ingresa tu código de llegada.", { motivo: "llegada" });
+    const evd = await db.doc("evidencias/" + key).get();
+    if (!(evd.exists && evd.data().prov === uid)) throw new HttpsError("failed-precondition", "Sube las fotos del antes y el después.", { motivo: "fotos" });
+    nuevo = "terminado";
+  }
+  await ref.set({ t: { [key]: { e: nuevo, f: horaChile(new Date()) } } }, { merge: true });
+  return { ok: true, e: nuevo };
+});
+
+// Reseña: solo quien contrató, con llegada verificada y trabajo terminado
+exports.dejarResena = onCall(async (req) => {
+  const uid = req.auth && req.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
+  const prov = String((req.data || {}).prov || ""), e = Math.round(+((req.data || {}).e) || 0);
+  let txt = String((req.data || {}).t || "").trim().slice(0, 300);
+  if (!prov || prov === uid || e < 1 || e > 5) throw new HttpsError("invalid-argument", "Reseña no válida.");
+  if (e < 4) txt = "";
+  if (await estaSuspendido(uid)) throw new HttpsError("permission-denied", "Tu cuenta está suspendida.");
+  if (txt && esInsulto(txt)) { await sancionar(uid); throw new HttpsError("failed-precondition", "Tu reseña tiene insultos. Tu cuenta quedó suspendida 7 días."); }
+  const [tb, r] = await Promise.all([db.doc("trabajos/" + uid).get(), db.doc("resp/" + prov).get()]);
+  const t = (r.exists && r.data().t) || {};
+  let ok = false;
+  for (const j of ((tb.exists && tb.data().items) || [])) {
+    if (!j || j.prov !== prov || j.estado === "cancelado") continue;
+    const k = uid + "~" + j.id;
+    if ((t[k] || {}).e !== "terminado") continue;
+    const ch = await db.doc("chats/" + k).get();
+    if (ch.exists && ch.data().llegada === true) { ok = true; break; }
+  }
+  if (!ok) throw new HttpsError("failed-precondition", "Solo puedes calificar después de un servicio completado en Fixa.");
+  await db.doc("resenas/" + uid).set({ r: { [prov]: { e, t: txt, f: hoyCL() } } }, { merge: true });
+  return { ok: true };
+});
+
+// Moderación: insultos en el chat, la comunidad o los pedidos se borran y suspenden a quien los escribió
+exports.moderarChat = onDocumentWrittenWithAuthContext("chats/{id}", async (ev) => {
+  if (!ev.data.after.exists) return;
+  const d = ev.data.after.data(), antes = (ev.data.before.exists && ev.data.before.data().msgs) || [];
+  const vistos = new Set(antes.map((m) => JSON.stringify(m)));
+  const ahora = Array.isArray(d.msgs) ? d.msgs : [];
+  const malos = ahora.filter((m) => m && !vistos.has(JSON.stringify(m)) && esInsulto(m.t));
+  if (!malos.length) return;
+  const quitar = new Set(malos.map((m) => JSON.stringify(m)));
+  await ev.data.after.ref.update({ msgs: ahora.filter((m) => !quitar.has(JSON.stringify(m))) });
+  // Solo se suspende a quien realmente escribió (debe ser el cliente o el vecino de ese chat)
+  if (ev.authId && (ev.authId === d.cli || ev.authId === d.prov)) await sancionar(ev.authId);
+});
+exports.moderarFeed = onDocumentWritten("feed/{id}", async (ev) => {
+  if (!ev.data.after.exists) return;
+  const d = ev.data.after.data();
+  if (!esInsulto([d.texto, d.titulo].filter(Boolean).join(" "))) return;
+  await ev.data.after.ref.delete();
+  await sancionar(d.uid); // las reglas exigen que uid sea quien publica
+});
+exports.moderarPedidos = onDocumentWritten("pedidos/{uid}", async (ev) => {
+  if (!ev.data.after.exists) return;
+  const items = ev.data.after.data().items || [];
+  const txt = (p) => [p && p.detalle, p && p.titulo, p && p.sector, p && p.nombre, p && p.cuando].filter(Boolean).join(" ");
+  if (!items.some((p) => esInsulto(txt(p)))) return;
+  await ev.data.after.ref.update({ items: items.filter((p) => !esInsulto(txt(p))) });
+  await sancionar(ev.params.uid); // solo el dueño puede escribir su documento de pedidos
+});
+
+exports.moderarPerfil = onDocumentWritten("ofertas/{uid}", async (ev) => {
+  if (!ev.data.after.exists) return;
+  const d = ev.data.after.data(), A = ev.data.before.exists ? ev.data.before.data() : {};
+  const campos = ["descripcion", "nombre"].filter((k) => d[k] !== A[k] && esInsulto(d[k]));
+  const serv = (d.servicios || []).some((x) => x && esInsulto(x.detalle || x.d || ""));
+  if (!campos.length && !serv) return;
+  const fix = {}; for (const k of campos) fix[k] = k === "nombre" ? (A.nombre || "Vecino") : "";
+  if (serv) fix.servicios = (d.servicios || []).map((x) => x && esInsulto(x.detalle || x.d || "") ? { ...x, detalle: "", d: "" } : x);
+  await ev.data.after.ref.update(fix);
+  await sancionar(ev.params.uid);
+});
+
+// Eliminar la cuenta: borra todos los datos personales y el acceso (Ley 19.628 / 21.719)
+exports.eliminarCuenta = onCall({ timeoutSeconds: 120 }, async (req) => {
+  const uid = req.auth && req.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
+  const docs = ["trabajos", "resp", "ofertas", "pedidos", "resenas", "verif", "bolsa", "prefs", "privado", "codigos", "reportes",
+    "bandeja", "miresp", "stats", "verificaciones", "fixyUso", "sanciones"].map((c) => db.doc(c + "/" + uid));
+  const qs = [db.collection("chats").where("cli", "==", uid), db.collection("chats").where("prov", "==", uid),
+    db.collection("evidencias").where("cli", "==", uid), db.collection("evidencias").where("prov", "==", uid),
+    db.collection("feed").where("uid", "==", uid)];
+  for (const q of qs) for (const d of (await q.get()).docs) docs.push(d.ref);
+  const w = db.bulkWriter();
+  for (const ref of docs) w.delete(ref);
+  await w.close();
+  await admin.auth().deleteUser(uid).catch((e) => console.error("deleteUser", e.message));
+  return { ok: true };
+});

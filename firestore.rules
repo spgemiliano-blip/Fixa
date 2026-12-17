@@ -26,9 +26,9 @@ service cloud.firestore {
           || request.resource.data.get('nombre', '') == get(/databases/$(database)/documents/verificaciones/$(uid)).data.nombre;
       }
       allow create: if isAdmin()
-        || (isMe(uid) && !('pro' in request.resource.data) && !('dst' in request.resource.data) && nombreOk(uid));
+        || (isMe(uid) && !banned() && !('pro' in request.resource.data) && !('dst' in request.resource.data) && nombreOk(uid));
       allow update: if isAdmin()
-        || (isMe(uid)
+        || (isMe(uid) && !banned()
             && request.resource.data.get('pro', null) == resource.data.get('pro', null)
             && request.resource.data.get('dst', null) == resource.data.get('dst', null)
             && nombreOk(uid));
@@ -46,10 +46,10 @@ service cloud.firestore {
       allow write: if (isMe(uid) && !banned()) || isAdmin();
     }
 
-    // Reseñas
+    // Reseñas: públicas; solo las escribe el servidor (dejarResena), que revisa que el servicio se hizo de verdad
     match /resenas/{uid} {
       allow read: if true;
-      allow write: if isMe(uid) && !banned();
+      allow write: if false;
     }
 
     // Estado general (verificados, etc.)
@@ -59,10 +59,15 @@ service cloud.firestore {
     }
 
     // Solicitudes de servicio (horas pedidas) y respuestas del vecino
+    // Privado: solo el cliente dueño (y el administrador). El vecino ve los suyos en bandeja/{uid}.
     match /trabajos/{uid} {
-      allow read: if signed();
+      allow read: if isMe(uid) || isAdmin();
       allow write: if isMe(uid) && !banned();
     }
+    // Bandeja del vecino, respuestas que recibe el cliente y contadores: los escribe solo el servidor
+    match /bandeja/{uid} { allow read: if isMe(uid) || isAdmin(); allow write: if false; }
+    match /miresp/{uid}  { allow read: if isMe(uid) || isAdmin(); allow write: if false; }
+    match /stats/{uid}   { allow read: if true; allow write: if false; }
 
     // Identidad verificada (Didit o verificación manual del administrador)
     function verified(uid) {
@@ -72,16 +77,21 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/admin/estado).data.get('verificados', {}).get(uid, null) != null);
     }
 
-    // Respuestas del vecino a sus solicitudes: solo con la identidad verificada puede aceptar trabajos
+    // Respuestas del vecino: aceptar/rechazar/terminar (campo t) solo por el servidor (responderTrabajo).
+    // El vecino verificado solo escribe sus ofertas de ayuda a pedidos (campo ofp).
     match /resp/{uid} {
-      allow read: if signed();
-      allow write: if isMe(uid) && verified(uid) && !banned();
+      allow read: if isMe(uid) || isAdmin();
+      allow create: if isMe(uid) && verified(uid) && !banned() && !('t' in request.resource.data);
+      allow update: if isMe(uid) && verified(uid) && !banned()
+        && request.resource.data.get('t', {}) == resource.data.get('t', {});
+      allow delete: if false;
     }
 
     // Chats: solo el cliente y el vecino de ese servicio. Solo funcionan si los dos tienen la identidad verificada.
     match /chats/{id} {
-      allow read, delete: if signed()
+      allow read: if signed()
         && (resource.data.cli == request.auth.uid || resource.data.prov == request.auth.uid);
+      allow delete: if isAdmin();
       // La llegada y el vencimiento del código solo los escribe el servidor (verificarCodigo / pedirCodigo)
       allow create: if signed() && !banned()
         && (request.resource.data.cli == request.auth.uid || request.resource.data.prov == request.auth.uid)
@@ -110,8 +120,12 @@ service cloud.firestore {
     // Suspensiones: el usuario solo puede sumarse sanciones; el admin puede todo
     match /sanciones/{uid} {
       allow read: if isMe(uid) || isAdmin();
-      allow create: if isAdmin() || (isMe(uid) && request.resource.data.strikes == 1);
-      allow update: if isAdmin() || (isMe(uid) && request.resource.data.strikes == resource.data.strikes + 1);
+      // La app se autosanciona al detectar un insulto antes de enviarlo; nunca puede acortar ni quitar una sanción
+      allow create: if isAdmin() || (isMe(uid) && request.resource.data.strikes == 1 && request.resource.data.hasta > request.time);
+      allow update: if isAdmin() || (isMe(uid)
+        && request.resource.data.strikes == resource.data.strikes + 1
+        && request.resource.data.hasta >= resource.data.hasta
+        && (resource.data.get('eliminado', false) == false || request.resource.data.get('eliminado', false) == true));
       allow delete: if isAdmin();
     }
 
