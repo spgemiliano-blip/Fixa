@@ -636,6 +636,8 @@ exports.responderTrabajo = onCall(async (req) => {
   if (accion === "aceptar") {
     if (e) throw new HttpsError("failed-precondition", "Ya respondiste este trabajo.");
     if (!(await esVerificado(uid))) throw new HttpsError("failed-precondition", "Verifica tu identidad para aceptar trabajos.", { motivo: "verificar" });
+    const cuenta = await admin.auth().getUser(uid).catch(() => null);
+    if (!(cuenta && cuenta.phoneNumber)) throw new HttpsError("failed-precondition", "Confirma tu celular con el código por SMS para aceptar trabajos.", { motivo: "telefono" });
     const o = await db.doc("ofertas/" + uid).get();
     if (!planActivo(o.exists ? o.data() : null) && (await contar(uid)).aceptados >= GRATIS)
       throw new HttpsError("failed-precondition", `Ya usaste tus ${GRATIS} trabajos gratis. Activa un plan para aceptar más.`, { motivo: "plan" });

@@ -26,7 +26,8 @@ service cloud.firestore {
           || request.resource.data.get('nombre', '') == get(/databases/$(database)/documents/verificaciones/$(uid)).data.nombre;
       }
       allow create: if isAdmin()
-        || (isMe(uid) && !banned() && !('pro' in request.resource.data) && !('dst' in request.resource.data) && nombreOk(uid));
+        || (isMe(uid) && !banned() && request.auth.token.get('phone_number', '') != ''
+            && !('pro' in request.resource.data) && !('dst' in request.resource.data) && nombreOk(uid));
       allow update: if isAdmin()
         || (isMe(uid) && !banned()
             && request.resource.data.get('pro', null) == resource.data.get('pro', null)
