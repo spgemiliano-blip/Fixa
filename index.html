@@ -282,7 +282,9 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
     <h2 id="oTitle">Ofrece tus servicios</h2><p style="margin:0;color:var(--mut);font-size:14px">Tu perfil aparece a los vecinos que buscan en tu zona.</p>
     <form id="fOffer">
       <label>Tu nombre<input id="oNom" required maxlength="60" placeholder="Ej: Camila R."><small id="oNomNota" style="display:block;color:var(--mut);font-weight:500;margin-top:4px"></small></label>
-      <label>WhatsApp (privado: solo se comparte si tú lo autorizas en cada servicio)<input id="oTel" required inputmode="tel" maxlength="20" placeholder="9 1234 5678"></label>
+      <div><label>Tu celular / WhatsApp (privado: solo se comparte si tú lo autorizas en cada servicio)<input id="oTel" required inputmode="tel" maxlength="20" placeholder="9 1234 5678"></label>
+        <div class="rowb" style="margin-top:6px;flex-wrap:wrap;align-items:center"><button type="button" class="btn alt" id="oSms" style="font-size:14px">📲 Enviar código por SMS</button><small id="oTelSt" style="color:var(--mut);font-weight:600"></small></div>
+        <div id="oCodRow" class="rowb" style="margin-top:6px" hidden><input id="oCod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Código de 6 números" style="flex:1"><button type="button" class="btn" id="oCodOk" style="font-size:14px">Verificar</button></div></div>
       <div class="two loc2"><label>Región<select id="oReg" required></select></label><label>Comuna<select id="oCom" required></select></label></div>
       <div><b style="font-size:13px">Servicios y precio desde</b><div class="svc" id="oSvc" style="margin-top:6px"></div></div>
       <div><b style="font-size:13px">Otras comunas que cubres</b><div class="cov" id="oCov" style="margin-top:6px"></div></div>
@@ -585,17 +587,43 @@ function openOffer(){
   for(const c of CATS){const s=(o.servicios||[]).find(x=>x.cat===c.k);document.querySelector(`#oSvc input[value="${c.k}"]`).checked=!!s||(!o.nombre&&f.cat===c.k);document.querySelector(`[data-p="${c.k}"]`).value=s&&s.precio?s.precio:''}
   $('oDes').value=o.descripcion||'';$('oDis').value=o.disponibilidad||'';fotos=(o.fotos||[]).filter(okImg).slice(0,4);drawPh();
   $('oDel').hidden=!o.nombre;$('oTitle').textContent=o.nombre?'Edita tu perfil':'Ofrece tus servicios';$('oOk').textContent=o.nombre?'Guardar cambios':'Publicar perfil';
+  $('oCodRow').hidden=true;$('oCod').value='';smsVid=null;if(!$('oTel').value&&fa.currentUser&&fa.currentUser.phoneNumber)$('oTel').value=fa.currentUser.phoneNumber;drawTelSt();
   openSh('offer');
 }
+/* Verificación del celular por SMS (Firebase): el número del vecino queda confirmado y es el que se comparte por WhatsApp */
+let smsVid=null,smsRv=null;
+const telE164=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length===8)d='569'+d;if(d.length===9&&d[0]==='9')d='56'+d;return /^569\d{8}$/.test(d)?'+'+d:''};
+const telOk=()=>{const u=fa.currentUser;return !!(u&&u.phoneNumber&&u.phoneNumber===telE164($('oTel').value))};
+function drawTelSt(msg,bad){const ok=telOk(),st=$('oTelSt');$('oSms').hidden=ok;
+  st.textContent=msg||(ok?'✓ Número verificado':'Te enviaremos un código para confirmar que el número es tuyo.');st.style.color=bad?'#b3261e':ok?'#0a6b43':'var(--mut)'}
+const smsErr=x=>{const c=(x&&x.code)||'';return c==='auth/invalid-phone-number'?'Ese número no es válido. Escríbelo así: 9 1234 5678.':c==='auth/too-many-requests'||c==='auth/quota-exceeded'?'Demasiados intentos. Espera unos minutos y vuelve a probar.':
+  c==='auth/invalid-verification-code'?'El código no es correcto. Revísalo e intenta de nuevo.':c==='auth/code-expired'||c==='auth/session-expired'?'El código venció. Pide uno nuevo.':
+  c==='auth/credential-already-in-use'||c==='auth/account-exists-with-different-credential'||c==='auth/provider-already-linked'?'Ese número ya está registrado en otra cuenta de Fixa.':
+  c==='auth/operation-not-allowed'?'La verificación por SMS todavía no está activada. Inténtalo más tarde.':c==='auth/requires-recent-login'?'Por seguridad, cierra sesión, vuelve a entrar e intenta de nuevo.':'No pudimos verificar el número. Revisa tu conexión e intenta de nuevo.'};
+$('oTel').addEventListener('input',()=>{$('oCodRow').hidden=true;smsVid=null;drawTelSt()});
+$('oSms').onclick=async()=>{const n=telE164($('oTel').value);if(!n){drawTelSt('Escribe un celular chileno: 9 1234 5678.',true);return}
+  const b=$('oSms');b.disabled=true;b.textContent='Enviando…';
+  try{if(!smsRv)smsRv=new firebase.auth.RecaptchaVerifier('oSms',{size:'invisible'});
+    smsVid=await new firebase.auth.PhoneAuthProvider(fa).verifyPhoneNumber(n,smsRv);
+    $('oCodRow').hidden=false;$('oCod').focus();drawTelSt('Te enviamos un código por SMS al '+n+'.')}
+  catch(x){console.warn('SMS',x);drawTelSt(smsErr(x),true);try{smsRv&&smsRv.clear()}catch(y){}smsRv=null}
+  b.disabled=false;b.textContent='📲 Reenviar código'};
+$('oCodOk').onclick=async()=>{const c=$('oCod').value.replace(/\D/g,'');if(c.length<6||!smsVid){drawTelSt('Escribe el código de 6 números que te llegó.',true);return}
+  const b=$('oCodOk');b.disabled=true;
+  try{await fa.currentUser.updatePhoneNumber(firebase.auth.PhoneAuthProvider.credential(smsVid,c));await fa.currentUser.getIdToken(true);
+    await db.doc('privado/'+me).set({telefono:fa.currentUser.phoneNumber},{merge:true});myPriv={...(myPriv||{}),telefono:fa.currentUser.phoneNumber};
+    $('oCodRow').hidden=true;smsVid=null;drawTelSt()}
+  catch(x){console.warn('SMS',x);drawTelSt(smsErr(x),true)}
+  b.disabled=false};
 $('fOffer').onsubmit=async e=>{
   e.preventDefault();const err=$('oErr');
   const servicios=CATS.filter(c=>document.querySelector(`#oSvc input[value="${c.k}"]`).checked).map(c=>({cat:c.k,precio:Math.max(0,+document.querySelector(`[data-p="${c.k}"]`).value||0)}));
   if(!servicios.length){err.textContent='Marca al menos un servicio.';return}
   if(!$('oLeg').checked&&!ofs.find(x=>x._id===me)){err.textContent='Acepta los términos para continuar.';return}
-  if(String($('oTel').value).replace(/\D/g,'').length<8){err.textContent='Revisa el WhatsApp (mínimo 8 dígitos).';return}
+  if(!telOk()){err.textContent='Confirma tu celular: toca "Enviar código por SMS" y escribe el código que te llegue.';drawTelSt('Falta verificar tu número.',true);return}
   if(!db||!me){err.textContent='No se puede publicar desde esta vista.';return}
   const com=$('oCom').value,cob=[...document.querySelectorAll('#oCov input:checked')].map(i=>i.value);
-  const tel=$('oTel').value.trim(),vnm=typeof didv[me]==='string'?didv[me]:'',doc={nombre:vnm||$('oNom').value.trim(),region:$('oReg').value,comuna:com,cobertura:[...new Set([com,...cob])],servicios,descripcion:$('oDes').value.trim(),disponibilidad:$('oDis').value.trim(),fotos,actualizado:today()};
+  const tel=fa.currentUser.phoneNumber,vnm=typeof didv[me]==='string'?didv[me]:'',doc={nombre:vnm||$('oNom').value.trim(),region:$('oReg').value,comuna:com,cobertura:[...new Set([com,...cob])],servicios,descripcion:$('oDes').value.trim(),disponibilidad:$('oDis').value.trim(),fotos,actualizado:today()};
   const prev=ofs.find(x=>x._id===me)||{};for(const k in PLANES)if(typeof prev[k]==='string')doc[k]=prev[k];
   if(JSON.stringify(doc).length>420000){err.textContent='Las fotos pesan demasiado. Quita una.';return}
   $('oOk').disabled=true;
@@ -850,6 +878,7 @@ async function responder(key,accion){
   catch(x){const mo=x&&x.details&&x.details.motivo;
     if(mo==='verificar'){openVer();return false}
     if(mo==='plan'){openSh('plan');drawPlan();return false}
+    if(mo==='telefono'){openOffer();$('oErr').textContent='Para aceptar trabajos, confirma tu celular con el código por SMS.';return false}
     const m=(x&&x.message)||'No se pudo guardar. Revisa tu conexión e intenta de nuevo.';
     actMsg=m;if(shOn('trab'))drawTrab();else alert(m);return false}
 }
@@ -1180,7 +1209,7 @@ $('shVer').addEventListener('click',async e=>{
 function openLegal(){
   shPrev=$('ov').classList.contains('on')&&shCur!=='legal'?shCur:'';
   $('shLegal').innerHTML=`<h2>Términos y privacidad</h2>${owner?'<div class="note" style="margin:8px 0">Solo tú ves esto: es un borrador. Revísalo con un abogado antes de lanzar.</div>':''}<div class="legal">
-  <div class="rq" style="margin:8px 0 4px"><b>Tu seguridad en Fixa</b><span style="color:var(--mut);font-size:14px">✓ Solo vecinos con identidad verificada pueden aceptar trabajos (cédula y rostro, con Didit)<br>✓ Tu WhatsApp solo se comparte si tú lo autorizas, y tu dirección solo la das por el chat<br>✓ Código de llegada para confirmar que es la persona correcta<br>✓ Solo opina quien completó un servicio en la app<br>✓ Fixa nunca ve ni guarda los datos de tu tarjeta<br>✓ No vendemos tus datos a nadie</span></div>
+  <div class="rq" style="margin:8px 0 4px"><b>Tu seguridad en Fixa</b><span style="color:var(--mut);font-size:14px">✓ Solo vecinos con identidad verificada pueden aceptar trabajos (cédula y rostro, con Didit)<br>✓ El celular de cada vecino se confirma con un código por SMS<br>✓ Tu WhatsApp solo se comparte si tú lo autorizas, y tu dirección solo la das por el chat<br>✓ Código de llegada para confirmar que es la persona correcta<br>✓ Solo opina quien completó un servicio en la app<br>✓ Fixa nunca ve ni guarda los datos de tu tarjeta<br>✓ No vendemos tus datos a nadie</span></div>
   <p style="color:var(--mut);font-size:12.5px;margin:6px 0 0">Última actualización: diciembre de 2026.</p>
   <h3>1. Qué es Fixa</h3><ul><li>Fixa es una plataforma chilena que conecta a vecinos que necesitan un servicio para su casa (pasto, autos, piscinas, mascotas y más) con vecinos que lo ofrecen en su comuna.</li><li>Fixa es operada por Santiago Pérez Gutiérrez. Contacto: ${esc(CONTACTO)}.</li><li>Fixa no es empleador de quienes prestan servicios ni parte del acuerdo entre cliente y vecino: cada vecino trabaja por su cuenta y responde por su trabajo.</li><li>Al crear una cuenta aceptas estos términos. Para ofrecer servicios debes ser mayor de 18 años.</li></ul>
   <h3>2. Para quienes buscan un servicio</h3><ul><li>Buscar, pedir horas y publicar pedidos es <b>gratis</b>.</li><li>Cuando el vecino acepta tu solicitud, quedan en contacto: se abre un chat dentro de la app y, si el vecino lo autoriza, también te comparte su WhatsApp. Por seguridad, el chat y el WhatsApp solo funcionan si <b>los dos</b> tienen su identidad verificada. Ahí acuerdan la dirección, el horario y la forma de pago (efectivo, transferencia u otro).</li><li>El precio y la forma de pago del servicio se acuerdan directamente con el vecino. Te recomendamos pagar cuando el trabajo esté hecho y nunca entregar claves, códigos ni datos bancarios por chat.</li><li>Te avisamos por correo cuando confirman tu hora, y al vecino cuando recibe una solicitud.</li><li>Prefiere vecinos con la insignia ✓ VERIFICADO y revisa sus reseñas y fotos de trabajos.</li></ul>
