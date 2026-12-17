@@ -408,7 +408,7 @@ const okImg=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${d.toTimeString().slice(0,8)}`};
 const fdate=s=>String(s||'').slice(0,10).split('-').reverse().join('/');
 const wa=(t,msg)=>{let d=String(t||'').replace(/\D/g,'');if(d.length===9)d='56'+d;if(d.length===8)d='569'+d;return d.length>=10?'https://wa.me/'+d+'?text='+encodeURIComponent(msg):''};
-let ofs=[],pes=[],revs={},myRev={},db=null,user=null,me=null,owner=false,fotos=[],detId=null,rVal=0;
+let stats={},ofs=[],pes=[],revs={},myRev={},db=null,user=null,me=null,owner=false,fotos=[],detId=null,rVal=0;
 let evs={},evRev=[],evPub={},myCod={},codTry={},evForm=null,evErr='';
 const f={reg:'',com:'',cat:'',q:''};
 try{Object.assign(f,JSON.parse(localStorage.getItem('mv2')||'{}'))}catch(e){}
@@ -428,7 +428,7 @@ const isOn=(o,k)=>!!(o&&typeof o[k]==='string'&&o[k]>=day(0));
 const bdg=o=>isOn(o,'dst')?'<span class="badge dst">FIX TOP</span>':isOn(o,'pro')?'<span class="badge pro">FIX</span>':'';
 const conPlan=o=>isOn(o,'pro')||isOn(o,'dst');
 let _uc=null,_ucT=null,_ucR=null;
-const usados=id=>{if(_ucT!==tbRaw||_ucR!==rsp){_uc={};for(const j of jobs())if(j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado'||j.pe==='aceptado'))_uc[j.prov]=(_uc[j.prov]||0)+1;_ucT=tbRaw;_ucR=rsp}return _uc[id]||0};
+const usados=id=>{if(_ucT!==tbRaw||_ucR!==rsp){_uc={};for(const j of jobs())if(j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado'||j.pe==='aceptado'))_uc[j.prov]=(_uc[j.prov]||0)+1;_ucT=tbRaw;_ucR=rsp}return Math.max(_uc[id]||0,+((stats[id]||{}).aceptados)||0)};
 const visible=o=>!!o&&(o.ejemplo||conPlan(o)||usados(o._id)<GRATIS);
 const planBox=o=>{const pr=isOn(o,'pro'),ds=isOn(o,'dst'),u=usados(o._id),q=Math.max(0,GRATIS-u);
   const t=ds?'Fix Top':pr?'Fix Activo':q?'Prueba gratis':'Perfil oculto';
@@ -543,7 +543,7 @@ $('det').addEventListener('submit',async e=>{
   if(!done.has(me+'>'+detId)){$('rErr').textContent='Solo puedes calificar después de un servicio completado.';return}
   const txt=rVal>=4?(($('rTxt')||{}).value||'').trim():'';if(wcount(txt)>30){$('rErr').textContent='El comentario puede tener máximo 30 palabras.';return}
   $('rOk').disabled=true;
-  try{await db.doc('resenas/'+me).set({r:{...myRev,[detId]:{e:rVal,t:txt,f:today()}}});rTxtDraft=null;revOk=detId;drawDet()}catch(x){$('rErr').textContent=errMsg(x);$('rOk').disabled=false}
+  try{await fnc('dejarResena')({prov:detId,e:rVal,t:txt});rTxtDraft=null;revOk=detId;drawDet()}catch(x){$('rErr').textContent=(x&&x.message)||errMsg(x);$('rOk').disabled=false}
 });
 
 /* acciones */
@@ -638,6 +638,7 @@ const fmtDia=new Intl.DateTimeFormat('es-CL',{weekday:'short',day:'numeric',mont
 const hTxt=h=>`${h.dias.length===7?'todos los días':[...h.dias].sort((a,b)=>((a+6)%7)-((b+6)%7)).map(d=>DIAS[d]).join(', ')}, de ${h.desde} a ${h.hasta}`;
 function freeHours(o,f){
   if(!o)return[];const h=hOf(o),busy=new Set(jobs().filter(j=>j.prov===o._id&&j.fecha===f&&j.estado==='activo'&&j.pe!=='rechazado').map(j=>j.hora));
+  for(const x of ((stats[o._id]||{}).ocupado||[]))if(String(x).slice(0,10)===f)busy.add(String(x).slice(11));
   const now=new Date(),out=[];
   for(let m=hm(h.desde);m+60<=hm(h.hasta);m+=60){const t=pad2(Math.floor(m/60))+':'+pad2(m%60);if(busy.has(t))continue;if(f===ymd(now)&&m<=now.getHours()*60+now.getMinutes()+60)continue;out.push(t)}
   return out;
@@ -820,7 +821,7 @@ const isVer=id=>!!(adm.verificados||{})[id]||!!didv[id];
 const vb=o=>o&&isVer(o._id)?'<span class="badge ver">✓ VERIFICADO</span>':'';
 /* Puntaje Fixa: cuánto confía Fixa en cada vecino (0 a 100) */
 function fxScore(id){const o=ofs.find(x=>x._id===id)||{},av=avg(id),J=jobs().filter(j=>j.prov===id&&j.estado!=='cancelado');
-  const nDone=J.filter(j=>j.estado==='confirmado'||j.pe==='terminado').length,nEv=+((adm.ev||{})[id]||0),nLl=J.filter(j=>j.llegada).length;
+  const st=stats[id]||{},nDone=Math.max(J.filter(j=>j.pe==='terminado').length,+st.hechos||0),nEv=+((adm.ev||{})[id]||0),nLl=Math.max(J.filter(j=>j.llegada).length,+st.llegadas||0);
   const parts=[['Identidad verificada',isVer(id)?25:0,25],['Calificación de clientes',av?Math.round(av.a/5*25*Math.min(av.n,5)/5):0,25],
    ['Trabajos aprobados por Fixa',Math.round(Math.min(nEv,5)/5*20),20],['Servicios terminados',Math.round(Math.min(nDone,10)/10*15),15],
    ['Llegadas con código',Math.round(Math.min(nLl,5)/5*10),10],['Perfil completo',((o.fotos||[]).length>=2&&(o.descripcion||'').length>=20)?5:0,5]];
@@ -842,14 +843,23 @@ const sum=a=>(a||[]).reduce((s,x)=>s+(+x.m||0),0);
 const myJobs=()=>tbRaw.filter(j=>j._cli===me).map(({_cli,...j})=>j);
 const saveMyJobs=l=>db.doc('trabajos/'+me).set({items:l});
 const setCli=(id,patch)=>saveMyJobs(myJobs().map(j=>j.id===id?{...j,...patch}:j));
-const setProv=(key,patch)=>{const cur=rsp[me]||{},t={...(cur.t||{})};t[key]={...(t[key]||{}),...patch};return db.doc('resp/'+me).set({...cur,t})};
+// Aceptar/rechazar/terminar lo valida el servidor (verificación, plan, código de llegada y fotos)
+let actMsg='';
+async function responder(key,accion){
+  actMsg='';try{await fnc('responderTrabajo')({key,accion});return true}
+  catch(x){const mo=x&&x.details&&x.details.motivo;
+    if(mo==='verificar'){openVer();return false}
+    if(mo==='plan'){openSh('plan');drawPlan();return false}
+    const m=(x&&x.message)||'No se pudo guardar. Revisa tu conexión e intenta de nuevo.';
+    actMsg=m;if(shOn('trab'))drawTrab();else alert(m);return false}
+}
 const setAdm=patch=>db.doc('admin/estado').set({...adm,...patch});
 const setBlk=l=>db.doc('prefs/'+me).set({blk:l});
 const shrinkTo=(file,max,q)=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q))};im.onerror=no;im.src=u});
 function jobs(){return tbRaw.map(j=>{const k=j._cli+'~'+j.id,r=((rsp[j.prov]||{}).t||{})[k]||{};return{...j,key:k,pe:r.e||''}})}
 const stOf=(j,p)=>j.estado==='cancelado'?['Cancelado','bad']:j.pe==='rechazado'?['Rechazado','bad']:(j.pe==='terminado'||j.estado==='confirmado')?(p?['Hecho ✓','ok']:myRev[j.prov]?['Completado','ok']:['Califica el servicio','wait']):j.pe==='aceptado'?(p?(isPast(j)?['Marca como hecho','wait']:['Agendado','ok']):['Pendiente','wait']):[p?'Nueva solicitud':'Esperando respuesta','wait'];
 function recalc(){
-  done=new Set(jobs().filter(j=>j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado')).map(j=>j._cli+'>'+j.prov));
+  done=new Set(jobs().filter(j=>j.estado!=='cancelado'&&j.pe==='terminado').map(j=>j._cli+'>'+j.prov));
   revs={};myRev={};
   for(const d of revRaw)for(const k in d.r){const v=d.r[k];if(!v||!(v.e>=1&&v.e<=5)||k===d.id)continue;if(d.id===me)myRev[k]=v;if(done.has(d.id+'>'+k))(revs[k]=revs[k]||[]).push({e:Math.round(v.e),t:String(v.t||''),f:v.f,by:d.id})}
 }
@@ -990,7 +1000,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
 /* servicio: estado, chat y acciones */
 const recLink=(j,o)=>'https://wa.me/?text='+encodeURIComponent(`Te recomiendo a ${o?o.nombre:'este vecino'} para ${((CAT[j.cat]||{}).n||'servicios del hogar').toLowerCase()}${o&&o.comuna?' en '+o.comuna:''}. Me hizo un muy buen trabajo. Lo encuentras en Fixa: https://fixaapp.cl`);
 const openRev=id=>{revOk=null;detId=id;rVal=myRev[id]?.e||0;rTxtDraft=null;openSh('det');drawDet();setTimeout(()=>{const f=$('fRev');if(f)f.scrollIntoView({behavior:'smooth',block:'center'})},120)};
-function openTrab(k){trKey=k;evForm=null;openSh('trab');drawTrab()}
+function openTrab(k){trKey=k;evForm=null;actMsg='';openSh('trab');drawTrab()}
 /* Código de llegada: el trabajador lo tiene, el cliente lo escribe al encontrarse */
 let codV={},codMsg={};
 const fnc=n=>firebase.app().functions('us-central1').httpsCallable(n);
@@ -1104,6 +1114,7 @@ function drawTrab(){
   ${hint?`<div class="note" style="margin:12px 0 0">${hint}</div>`:''}
   ${codeBox(j,P,open)}
   ${evForm===j.key?evFormHtml():act?`<div class="rowb" style="margin-top:12px;flex-wrap:wrap">${act}</div>`:''}
+  ${actMsg?`<small class="stt bad" style="display:block;margin-top:8px">${esc(actMsg)}</small>`:''}
   ${evBox(j,P)}
   ${talk&&P&&!ch.tel&&!ch.telNo&&isVer(j.prov)&&isVer(j._cli)?`<div class="rq" style="margin-top:12px;font-size:14px"><b>📱 ¿Quieres compartir tu WhatsApp con ${esc(j.nomCli||'el cliente')}?</b><span style="color:var(--mut)">Es opcional. Si prefieres, pueden coordinar todo por el chat de la app y compartirlo más adelante.</span><div class="rowb" style="margin-top:8px"><button class="btn" style="flex:1" data-act="wsi">Sí, compartir</button><button class="btn alt" style="flex:1" data-act="wno">No por ahora</button></div></div>`:''}
   ${talk?`<div class="note" style="margin:12px 0 0;background:#d6f5e4;color:#0a6b43"><b>🤝 Ya están en contacto.</b> Usen este chat para coordinar la dirección, el horario y <b>cómo se paga el servicio</b> (efectivo, transferencia u otro): eso lo acuerdan entre ustedes, Fixa no cobra el servicio. Recomendación: paga cuando el trabajo esté hecho.</div><h3 style="font-size:15px;margin:16px 0 8px">Chat</h3><div class="cmsg" id="tMs">${ms.length?ms.map(m=>`<div class="bub ${m.w===mw?'me':'bot'}">${esc(m.t)}</div>`).join(''):'<small style="color:var(--mut)">Escribe para coordinar. Da tu dirección exacta solo aquí.</small>'}</div>
@@ -1223,7 +1234,7 @@ $('shOfp').addEventListener('submit',async e=>{
   e.preventDefault();if(!ofpCtx)return;const t=$('opT').value.trim();if(!t)return;
   const cur=rsp[me]||{},o={};for(const [k,v] of Object.entries(cur.ofp||{}))if(pes.some(p=>p._uid+'~'+p.id===k))o[k]=v;
   o[ofpCtx.u+'~'+ofpCtx.id]={t,f:today()};$('opOk').disabled=true;
-  try{await db.doc('resp/'+me).set({...cur,ofp:o});closeSh()}catch(x){$('opE').textContent=errMsg(x);$('opOk').disabled=false}
+  try{if(rsp[me]&&Object.keys(rsp[me]).length)await db.doc('resp/'+me).update({ofp:o});else await db.doc('resp/'+me).set({ofp:o});closeSh()}catch(x){$('opE').textContent=errMsg(x);$('opOk').disabled=false}
 });
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
@@ -1240,7 +1251,7 @@ document.addEventListener('click',async e=>{
   else if(a==='eleg'){const p=pes.find(x=>x._uid===me&&x.id===b.dataset.id);if(p)openSol(b.dataset.u,{cat:p.cat,det:p.detalle,when:p.cuando,ped:p.id})}
   else if(a==='blk'){try{await setBlk([...new Set([...blk,b.dataset.id])]);closeSh()}catch(x){}}
   else if(a==='unblk'){try{await setBlk(blk.filter(u=>u!==b.dataset.id))}catch(x){}}
-  else if(a==='qacc'||a==='qrech'){const j=jobs().find(x=>x.key===b.dataset.key);if(!j||j.prov!==me)return;if(a==='qacc'&&!isVer(me)){openVer();return}if(a==='qacc'&&!conPlan(ofs.find(x=>x._id===me))&&usados(me)>=GRATIS){openSh('plan');drawPlan();return}b.disabled=true;b.textContent=a==='qacc'?'Confirmando…':'Rechazando…';try{await setProv(j.key,{e:a==='qacc'?'aceptado':'rechazado'});if(a==='qacc'){try{await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov},{merge:true})}catch(x){}}}catch(x){b.disabled=false;b.textContent='No se pudo'}}
+  else if(a==='qacc'||a==='qrech'){const j=jobs().find(x=>x.key===b.dataset.key);if(!j||j.prov!==me)return;if(a==='qacc'&&!isVer(me)){openVer();return}if(a==='qacc'&&!conPlan(ofs.find(x=>x._id===me))&&usados(me)>=GRATIS){openSh('plan');drawPlan();return}b.disabled=true;b.textContent=a==='qacc'?'Confirmando…':'Rechazando…';const ok=await responder(j.key,a==='qacc'?'aceptar':'rechazar');if(!ok){b.disabled=false;b.textContent='No se pudo';return}if(a==='qacc'){try{await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov},{merge:true})}catch(x){}}}
   else if(a==='evgo'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;if(j.pe==='aceptado'&&!lleg(j)){drawTrab();return}evForm=j.key;evF={a:[],d:[],n:'',ta:[],td:[]};evErr='';drawTrab()}
   else if(a==='cok'||a==='cno'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;const m=(($('cMot')||{}).value||'').trim().slice(0,150);
     if(a==='cno'&&!m){cliErr='Cuéntanos brevemente qué no quedó bien.';drawTrab();return}cliErr='';b.disabled=true;
@@ -1250,7 +1261,7 @@ document.addEventListener('click',async e=>{
     if(!evF.a.length||!evF.d.length){evErr='Sube al menos una foto del antes y una del después.';drawTrab();return}
     b.disabled=true;b.textContent='Enviando…';
     try{await db.doc('evidencias/'+j.key).set({prov:me,cli:j._cli,cat:j.cat,antes:evF.a,despues:evF.d,tA:evF.ta,tD:evF.td,fEnv:Date.now(),nota:evF.n.trim().slice(0,250),estado:'revision',f:today(),nomP:nomOf(me)});
-      await setProv(j.key,{e:'terminado'});evForm=null;evF={a:[],d:[],n:'',ta:[],td:[]};drawTrab()}
+      if(await responder(j.key,'terminar')){evForm=null;evF={a:[],d:[],n:'',ta:[],td:[]}}else b.disabled=false;drawTrab()}
     catch(x){evErr='No se pudo enviar. Revisa tu conexión o quita una foto.';b.disabled=false;drawTrab()}}
   else if(a==='codped'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;b.disabled=true;b.textContent='Pidiendo…';await pedirCodigo(j)}
   else if(a==='eap'||a==='erj'){if(!owner)return;const ev=evRev.find(x=>x._id===b.dataset.id);if(!ev)return;b.disabled=true;
@@ -1259,17 +1270,14 @@ document.addEventListener('click',async e=>{
   else if(a==='wsi'||a==='wno'||a==='wquitar'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;if(a==='wsi'&&!(isVer(j.prov)&&isVer(j._cli)))return;
     const tel=(myPriv||{}).telefono||'';if(a==='wsi'&&!tel){openOffer();$('oErr').textContent='Agrega tu WhatsApp en tu perfil para poder compartirlo.';return}
     b.disabled=true;try{await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov,tel:a==='wsi'?tel:'',telNo:a!=='wsi'},{merge:true})}catch(x){b.disabled=false}}
-  else if(a==='tacc'||a==='trech'||a==='tterm'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;if(a==='tacc'&&!isVer(me)){openVer();return}if(a==='tacc'&&!conPlan(ofs.find(x=>x._id===me))&&usados(me)>=GRATIS){openSh('plan');drawPlan();return}b.disabled=true;try{await setProv(j.key,{e:a==='tacc'?'aceptado':a==='trech'?'rechazado':'terminado'});if(a==='tacc'){try{await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov},{merge:true})}catch(x){}}}catch(x){b.disabled=false}}
+  else if(a==='tacc'||a==='trech'||a==='tterm'){const j=jobs().find(x=>x.key===trKey);if(!j||j.prov!==me)return;if(a==='tacc'&&!isVer(me)){openVer();return}if(a==='tacc'&&!conPlan(ofs.find(x=>x._id===me))&&usados(me)>=GRATIS){openSh('plan');drawPlan();return}b.disabled=true;const ok=await responder(j.key,a==='tacc'?'aceptar':a==='trech'?'rechazar':'terminar');if(!ok){b.disabled=false;return}if(a==='tacc'){try{await db.doc('chats/'+j.key).set({cli:j._cli,prov:j.prov},{merge:true})}catch(x){}}}
   else if(a==='tcanc'||a==='tconf'){const j=jobs().find(x=>x.key===trKey);if(!j||j._cli!==me)return;b.disabled=true;try{await setCli(j.id,{estado:a==='tcanc'?'cancelado':'confirmado',...(a==='tconf'?{hecho:today()}:{})});if(a==='tconf'){done.add(me+'>'+j.prov);openRev(j.prov)}}catch(x){b.disabled=false}}
   else if(a==='calif'){openRev(b.dataset.id)}
   else if(a==='delgo'){if(!$('dOk').checked){$('dE').textContent='Marca la casilla para confirmar.';return}b.disabled=true;b.textContent='Eliminando…';
-    try{const del=async p=>{try{await db.doc(p).delete()}catch(x){}};
-      await del('trabajos/'+me);await del('resp/'+me);
-      for(const p of ['ofertas','pedidos','resenas','verif','bolsa'])await del(p+'/'+me);
-      for(const p of ['prefs','privado'])await del(p+'/'+me);
-      for(const k in chats)await del('chats/'+k);
+    try{await fnc('eliminarCuenta')();
       try{localStorage.removeItem('mv-res');localStorage.removeItem('mv2')}catch(x){}res=[];
-      $('shDel').innerHTML='<h2>Cuenta eliminada</h2><p style="color:var(--mut)">Borramos tus datos. Gracias por usar Fixa.</p><button class="btn full" data-act="close">Cerrar</button>'}
+      $('shDel').innerHTML='<h2>Cuenta eliminada</h2><p style="color:var(--mut)">Borramos tus datos y tu acceso. Gracias por usar Fixa.</p><button class="btn full" data-act="close">Cerrar</button>';
+      setTimeout(()=>{try{fa.signOut()}catch(x){}},4000)}
     catch(x){$('dE').textContent='No se pudo eliminar todo. Intenta de nuevo.';b.disabled=false;b.textContent='Eliminar todo'}}
   else if(!owner)return;
   else if(a==='qver'){const v={...(adm.verificados||{})};delete v[b.dataset.id];try{await setAdm({verificados:v})}catch(x){}}
@@ -1288,8 +1296,23 @@ render();
   db.collection('pedidos').limit(1000).onSnapshot(s=>{pes=s.docs.flatMap(d=>(d.data().items||[]).filter(p=>p&&typeof p==='object').map(p=>({...p,_uid:d.id})));render()},()=>{});
   db.collection('resenas').limit(1000).onSnapshot(s=>{revRaw=s.docs.map(d=>({id:d.id,r:d.data().r||{}}));recalc();render()},()=>{});
   const lerr=x=>{if(!me)return;$('status').hidden=false;$('status').textContent='No se pudieron cargar tus solicitudes'+(x&&x.code==='permission-denied'?' (permiso denegado: revisa las reglas de Firestore).':'. Recarga la página.')};
-  db.collection('trabajos').limit(1000).onSnapshot(s=>{tbRaw=s.docs.flatMap(d=>(d.data().items||[]).filter(j=>j&&typeof j==='object'&&j.id&&j.prov&&j.prov!==d.id).map(j=>({...j,_cli:d.id})));recalc();render()},lerr);
-  db.collection('resp').limit(1000).onSnapshot(s=>{rsp={};for(const d of s.docs)rsp[d.id]=d.data()||{};recalc();render()},lerr);
+  db.collection('stats').limit(2000).onSnapshot(s=>{stats={};for(const d of s.docs)stats[d.id]=d.data()||{};render()},()=>{});
+  const okJ=j=>j&&typeof j==='object'&&j.id&&j.prov;
+  if(owner){
+    db.collection('trabajos').limit(1000).onSnapshot(s=>{tbRaw=s.docs.flatMap(d=>(d.data().items||[]).filter(j=>okJ(j)&&j.prov!==d.id).map(j=>({...j,_cli:d.id})));recalc();render()},lerr);
+    db.collection('resp').limit(1000).onSnapshot(s=>{rsp={};for(const d of s.docs)rsp[d.id]=d.data()||{};recalc();render()},lerr);
+  }else if(me){
+    // Privacidad: el cliente lee solo sus solicitudes; el vecino, su bandeja; las respuestas le llegan al cliente en miresp
+    let mineC=[],mineP=[],myResp={},mir={};
+    const join=()=>{const seen=new Set();tbRaw=[...mineC,...mineP].filter(j=>{const k=j._cli+'~'+j.id;if(seen.has(k))return false;seen.add(k);return true});
+      rsp={};rsp[me]=myResp;for(const [k,v] of Object.entries(mir.t||{})){if(!v||!v.prov)continue;const r=rsp[v.prov]=rsp[v.prov]||{t:{},ofp:{}};r.t=r.t||{};r.t[k]={e:v.e||''}}
+      for(const [k,m] of Object.entries(mir.ofp||{}))for(const [u,v] of Object.entries(m||{})){if(!v||u===me)continue;const r=rsp[u]=rsp[u]||{t:{},ofp:{}};r.ofp=r.ofp||{};r.ofp[k]=v}
+      rsp[me]=myResp;recalc();render()};
+    db.doc('trabajos/'+me).onSnapshot(d=>{mineC=((dat(d)||{}).items||[]).filter(j=>okJ(j)&&j.prov!==me).map(j=>({...j,_cli:me}));join()},lerr);
+    db.doc('bandeja/'+me).onSnapshot(d=>{mineP=Object.values((dat(d)||{}).items||{}).filter(j=>okJ(j)&&j._cli&&j.prov===me&&j._cli!==me);join()},lerr);
+    db.doc('resp/'+me).onSnapshot(d=>{myResp=dat(d)||{};join()},lerr);
+    db.doc('miresp/'+me).onSnapshot(d=>{mir=dat(d)||{};join()},lerr);
+  }
   db.doc('admin/estado').onSnapshot(d=>{adm=dat(d)||{};render()},()=>{});
   db.collection('verificaciones').where('verificado','==',true).limit(2000).onSnapshot(s=>{didv={};for(const d of s.docs)didv[d.id]=d.data().nombre||1;render()},()=>{});
   if(me)db.doc('verificaciones/'+me).onSnapshot(d=>{myDid=dat(d);render()},()=>{});
