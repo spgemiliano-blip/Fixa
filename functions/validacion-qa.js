@@ -22,12 +22,12 @@ const reembolsar = (token, amount) => new Promise((ok) => {
   const deb = P.filter((p) => p.estado === "pagado" && p.tipoPago === "VD");
   const rech = P.filter((p) => p.estado === "rechazado");
   const anul = P.filter((p) => p.estado === "anulado");
-  const creado = P.filter((p) => p.estado === "creado");
+  const creado = P.filter((p) => p.estado === "timeout"); // volvió solo a Fixa tras 10 minutos sin tocar el formulario
   const falta = [];
   if (ap.length < 3) falta.push("3 pagos con crédito aprobados sin cuotas (hay " + ap.length + ")");
   if (!cuotas.length) falta.push("1 pago con cuotas"); if (!deb.length) falta.push("1 pago con débito aprobado");
   if (rech.length < 2) falta.push("2 pagos rechazados (crédito y después débito)"); if (!anul.length) falta.push("1 pago anulado");
-  if (!creado.length) falta.push("1 pago con timeout");
+  if (!creado.length) falta.push("1 pago con timeout (abrir Webpay, no tocar nada 10 minutos y esperar que vuelva solo a Fixa)");
   if (falta.length) return console.log("Faltan pagos:\n- " + falta.join("\n- "));
   const [p1, p2, p3] = ap;
   for (const [p, m, tipo] of [[p2, 1000, "parcial"], [p3, p3.monto, "total"]]) {

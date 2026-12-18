@@ -269,9 +269,11 @@ exports.webpayRetorno = onRequest({ secrets: [TBK_COMERCIO, TBK_LLAVE] }, async 
   const token = p.token_ws && !p.TBK_TOKEN ? String(p.token_ws) : "";
   console.log("Retorno Webpay", req.method, Object.keys(p).join(","));
   if (!token) {
-    // La persona anuló el pago o se acabó el tiempo
+    // Con TBK_TOKEN: la persona anuló el pago en el formulario.
+    // Sin ningún token (solo TBK_ORDEN_COMPRA y TBK_ID_SESION): se acabó el tiempo del formulario (timeout).
     const orden = String(p.TBK_ORDEN_COMPRA || "");
-    if (/^FX[A-Z0-9]{1,24}$/.test(orden)) await db.doc("pagos/" + orden).set({ estado: "anulado" }, { merge: true }).catch(() => {});
+    const estado = p.TBK_TOKEN ? "anulado" : "timeout";
+    if (/^FX[A-Z0-9]{1,24}$/.test(orden)) await db.doc("pagos/" + orden).set({ estado, volvio: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {});
     return volver("anulado");
   }
   // Confirmar el pago con Transbank (si ya se confirmó antes, se consulta el estado)
