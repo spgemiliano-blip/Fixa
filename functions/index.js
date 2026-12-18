@@ -20,6 +20,7 @@ const SITIO = PROYECTO === "fixa-42cbb" ? "https://fixaapp.cl" : "https://fixa-q
 exports.crearVerificacion = onCall({ secrets: [DIDIT_API_KEY] }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
   const uid = req.auth.uid;
+  if (correoPendiente(req)) throw new HttpsError("permission-denied", "Confirma tu correo para continuar.");
   const ref = db.collection("verificaciones").doc(uid);
   const actual = await ref.get();
   if (actual.exists && actual.data().estado === "Approved") return { yaVerificado: true };
@@ -159,6 +160,7 @@ async function preguntarGemini(contents, sistema) {
 exports.fixyChat = onCall({ timeoutSeconds: 60 }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
   const uid = req.auth.uid;
+  if (correoPendiente(req)) throw new HttpsError("permission-denied", "Confirma tu correo para continuar.");
   const d = req.data || {};
   const mensajes = (Array.isArray(d.mensajes) ? d.mensajes : []).slice(-12)
     .filter((x) => x && typeof x.texto === "string" && x.texto.trim())
@@ -237,6 +239,7 @@ const sumarDias = (ymd, n) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTC
 exports.iniciarPagoPlan = onCall({ secrets: [TBK_COMERCIO, TBK_LLAVE] }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
   const uid = req.auth.uid;
+  if (correoPendiente(req)) throw new HttpsError("permission-denied", "Confirma tu correo para continuar.");
   const plan = String((req.data || {}).plan || "");
   if (!PLANES[plan]) throw new HttpsError("invalid-argument", "Plan no válido.");
   const perfil = await db.doc("ofertas/" + uid).get();
@@ -511,7 +514,10 @@ exports.verificarCodigo = onCall(async (req) => {
    - Aceptar, rechazar y terminar trabajos, dejar reseñas y eliminar la cuenta pasan por el servidor. */
 const { onDocumentWrittenWithAuthContext } = require("firebase-functions/v2/firestore");
 const FV = admin.firestore.FieldValue;
-const GRATIS = 2;
+const GRATIS = 2, MAX_PEND = 5;
+// Cuentas con correo y contraseña sin confirmar no pueden usar las funciones del servidor
+const correoPendiente = (req) => !!(req.auth && req.auth.token && req.auth.token.firebase
+  && req.auth.token.firebase.sign_in_provider === "password" && req.auth.token.email_verified !== true);
 const hoyCL = () => horaChile(new Date()).slice(0, 10);
 const planActivo = (o) => ["pro", "dst"].some((k) => o && typeof o[k] === "string" && o[k] >= hoyCL());
 async function esVerificado(uid) {
@@ -577,6 +583,18 @@ exports.sincronizarBandeja = onDocumentWritten("trabajos/{cli}", async (ev) => {
   const cli = ev.params.cli;
   const antes = (ev.data.before.exists && ev.data.before.data().items) || [];
   const ahora = (ev.data.after.exists && ev.data.after.data().items) || [];
+  // Máximo de solicitudes esperando respuesta por cliente: las más nuevas que sobren se cancelan
+  if (ahora.length) {
+    const mr = await db.doc("miresp/" + cli).get(), tr = (mr.exists && mr.data().t) || {}, hoy = hoyCL();
+    const pend = ahora.filter((j) => j && j.id && j.prov && j.prov !== cli && j.estado === "activo" && !((tr[cli + "~" + j.id] || {}).e)
+      && (!/^\d{4}-\d{2}-\d{2}$/.test(j.fecha || "") || j.fecha >= hoy));
+    if (pend.length > MAX_PEND) {
+      const sobran = new Set(pend.map((j) => String(j.id)).sort().reverse().slice(0, pend.length - MAX_PEND));
+      await ev.data.after.ref.update({ items: ahora.map((j) => j && sobran.has(String(j.id)) ? { ...j, estado: "cancelado", canc: "limite" } : j) });
+      console.log("Límite de pendientes", cli, [...sobran]);
+      return; // el cambio vuelve a activar esta función con la lista ya corregida
+    }
+  }
   const provs = new Set([...antes, ...ahora].filter((j) => j && j.prov && j.prov !== cli).map((j) => String(j.prov)));
   for (const prov of provs) {
     const mios = {};
@@ -621,6 +639,7 @@ exports.sincronizarResp = onDocumentWritten("resp/{prov}", async (ev) => {
 exports.responderTrabajo = onCall(async (req) => {
   const uid = req.auth && req.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
+  if (correoPendiente(req)) throw new HttpsError("permission-denied", "Confirma tu correo para continuar.");
   const key = String((req.data || {}).key || ""), accion = String((req.data || {}).accion || "");
   if (!["aceptar", "rechazar", "terminar"].includes(accion)) throw new HttpsError("invalid-argument", "Acción no válida.");
   const i = key.indexOf("~"); if (i < 1) throw new HttpsError("invalid-argument", "Trabajo no válido.");
@@ -661,6 +680,7 @@ exports.responderTrabajo = onCall(async (req) => {
 exports.dejarResena = onCall(async (req) => {
   const uid = req.auth && req.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
+  if (correoPendiente(req)) throw new HttpsError("permission-denied", "Confirma tu correo para continuar.");
   const prov = String((req.data || {}).prov || ""), e = Math.round(+((req.data || {}).e) || 0);
   let txt = String((req.data || {}).t || "").trim().slice(0, 300);
   if (!prov || prov === uid || e < 1 || e > 5) throw new HttpsError("invalid-argument", "Reseña no válida.");
