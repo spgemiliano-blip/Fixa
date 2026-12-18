@@ -29,7 +29,7 @@ const reembolsar = (token, amount) => new Promise((ok) => {
   if (rech.length < 2) falta.push("2 pagos rechazados (crédito y después débito)"); if (!anul.length) falta.push("1 pago anulado");
   if (!creado.length) falta.push("1 pago con timeout (abrir Webpay, no tocar nada 10 minutos y esperar que vuelva solo a Fixa)");
   if (falta.length) return console.log("Faltan pagos:\n- " + falta.join("\n- "));
-  const [p1, p2, p3] = ap;
+  const [p1, p2, p3] = ap.slice(-3); // siempre los más nuevos: Transbank no acepta un token ya enviado
   for (const [p, m, tipo] of [[p2, 1000, "parcial"], [p3, p3.monto, "total"]]) {
     if (p.reembolsado) { console.log(`Reembolso ${tipo} ya hecho antes.`); continue; }
     const r = await reembolsar(p.token, m);
@@ -37,8 +37,8 @@ const reembolsar = (token, amount) => new Promise((ok) => {
     if (r.s === 200) await p.ref.set({ reembolsado: m, estado: tipo === "total" ? "reembolsado" : "pagado" }, { merge: true });
   }
   const filas = [
-    ["Transacción aprobada crédito", p1], ["Transacción aprobada con cuotas", cuotas[0]], ["Transacción aprobada débito", deb[0]],
-    ["Transacción rechazada crédito", rech[0]], ["Transacción rechazada débito", rech[1]],
+    ["Transacción aprobada crédito", p1], ["Transacción aprobada con cuotas", cuotas[cuotas.length - 1]], ["Transacción aprobada débito", deb[deb.length - 1]],
+    ["Transacción rechazada crédito", rech[rech.length - 2]], ["Transacción rechazada débito", rech[rech.length - 1]],
     ["Transacción anulada desde formulario", anul[anul.length - 1]], ["Transacción reembolsada monto parcial", p2],
     ["Transacción reembolsada monto total", p3], ["Transacción timeout desde formulario", creado[creado.length - 1]]
   ];
