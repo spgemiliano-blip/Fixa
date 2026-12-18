@@ -236,7 +236,7 @@ const fechaChile = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/
 const sumarDias = (ymd, n) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 // La app llama aquí al tocar "Pagar": crea la transacción y devuelve a dónde enviar a la persona
-exports.iniciarPagoPlan = onCall({ secrets: [TBK_COMERCIO, TBK_LLAVE] }, async (req) => {
+exports.iniciarPagoPlan = onCall({ secrets: [TBK_COMERCIO, TBK_LLAVE], timeoutSeconds: 90 }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
   const uid = req.auth.uid;
   if (correoPendiente(req)) throw new HttpsError("permission-denied", "Confirma tu correo para continuar.");
@@ -248,10 +248,11 @@ exports.iniciarPagoPlan = onCall({ secrets: [TBK_COMERCIO, TBK_LLAVE] }, async (
   const monto = PLANES[plan].monto;
   // El firewall de Transbank a veces rechaza (403) llamadas desde Google Cloud: se reintenta
   let r = { ok: false, status: 0, data: {} };
-  for (let i = 0; i < 4; i++) {
+  // Hasta 8 intentos en ~30 s, esperando cada vez un poco más
+  for (let i = 0; i < 8; i++) {
     r = await tbkApi("", "POST", { buy_order: orden, session_id: uid.slice(0, 61), amount: monto, return_url: RETORNO });
     if (r.status !== 403 && r.status !== 0) break;
-    await new Promise((ok) => setTimeout(ok, 1200));
+    if (i < 7) await new Promise((ok) => setTimeout(ok, Math.min(5000, 1500 + i * 700)));
   }
   if (!r.ok || !r.data.token || !r.data.url) {
     console.error("Transbank crear", r.status, r.data);
