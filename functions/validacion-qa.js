@@ -29,7 +29,14 @@ const reembolsar = (token, amount) => new Promise((ok) => {
   if (rech.length < 2) falta.push("2 pagos rechazados (crédito y después débito)"); if (!anul.length) falta.push("1 pago anulado");
   if (!creado.length) falta.push("1 pago con timeout (abrir Webpay, no tocar nada 10 minutos y esperar que vuelva solo a Fixa)");
   if (falta.length) return console.log("Faltan pagos:\n- " + falta.join("\n- "));
-  const [p1, p2, p3] = ap.slice(-3); // siempre los más nuevos: Transbank no acepta un token ya enviado
+  // Siempre los más nuevos (Transbank no acepta un token ya enviado).
+  // Crédito aprobado: el más nuevo sin reembolso. Reembolsos: los más nuevos ya reembolsados, o si no hay, otros sin reembolso.
+  const ult = (a) => a[a.length - 1];
+  const p1 = ult(ap.filter((p) => !p.reembolsado));
+  const libres = ap.filter((p) => !p.reembolsado && p !== p1);
+  const p2 = ult(ap.filter((p) => p.reembolsado === 1000)) || libres.pop();
+  const p3 = ult(ap.filter((p) => p.estado === "reembolsado")) || libres.pop();
+  if (!p1 || !p2 || !p3) return console.log("Faltan pagos con crédito aprobados sin cuotas: haz otro.");
   for (const [p, m, tipo] of [[p2, 1000, "parcial"], [p3, p3.monto, "total"]]) {
     if (p.reembolsado) { console.log(`Reembolso ${tipo} ya hecho antes.`); continue; }
     const r = await reembolsar(p.token, m);
