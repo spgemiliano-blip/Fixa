@@ -128,6 +128,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 .list{display:grid;gap:12px}
 .pc{display:grid;grid-template-columns:86px minmax(0,1fr);gap:14px;background:var(--sf);border-radius:22px;padding:12px;border:0;text-align:start;width:100%;box-shadow:0 1px 0 var(--line);color:var(--ink)}
 .th{width:86px;height:86px;border-radius:16px;object-fit:cover;display:grid;place-items:center;background:var(--sf2)}
+.th.cara{border-radius:50%}.cara{border-radius:50%;object-fit:cover;flex:none}
 .th svg{width:40px;height:40px}
 .pc .nm{font-size:16px;font-weight:800;letter-spacing:-.01em}
 .meta{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut);flex-wrap:wrap}
@@ -179,6 +180,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
   <div class="sec" style="padding-top:8px" id="meAuth"></div>
   <div class="sec" id="meBox"></div>
   <div class="sec"><h2>Verificación</h2><div id="meVer"></div></div>
+  <div class="sec"><h2>Foto de perfil</h2><div id="meFoto"></div><input type="file" id="fotoIn" accept="image/*" style="display:none"></div>
   <div class="sec"><h2>Tu plan <small>para prestadores</small></h2><div class="list" id="mePlan"></div></div>
   <div class="sec"><h2>Seguridad</h2><div id="meSeg"></div></div>
   <div class="sec" id="secAdm" hidden><h2>Administrador <small>solo tú lo ves</small></h2><div class="list" id="meAdm"></div></div>
@@ -429,7 +431,7 @@ const GRATIS=2; /* trabajos que se pueden aceptar gratis; después hay que tener
 const PLANES={pro:{n:'Fix Activo',p:3990,per:'mes',dias:30,r:'Para seguir apareciendo y recibir clientes.',b:['Tu perfil sigue visible en las búsquedas de tus comunas','Recibes solicitudes y horas con Fixy sin límite','Insignia FIX en tu perfil']},dst:{n:'Fix Top',p:8990,per:'mes',dias:30,r:'Para salir de los primeros y conseguir más clientes.',b:['Todo lo de Fix Activo','Apareces entre los primeros de tu comuna','Marco de color y etiqueta FIX TOP','Fixy te recomienda primero al tomar hora']}};
 /* pago en línea con Webpay: activo en el sitio de pruebas; en fixaapp.cl se activa cuando Transbank entregue el código de comercio */
 const COBRO=['fixa-qa.netlify.app','localhost'].includes(location.hostname);
-let pagoAviso='';
+let pagoAviso='',fotosP={},fotoMsg='',fotoCargando=false;
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)};
@@ -438,7 +440,8 @@ const bdg=o=>isOn(o,'dst')?'<span class="badge dst">FIX TOP</span>':isOn(o,'pro'
 const conPlan=o=>isOn(o,'pro')||isOn(o,'dst');
 let _uc=null,_ucT=null,_ucR=null;
 const usados=id=>{if(_ucT!==tbRaw||_ucR!==rsp){_uc={};for(const j of jobs())if(j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado'||j.pe==='aceptado'))_uc[j.prov]=(_uc[j.prov]||0)+1;_ucT=tbRaw;_ucR=rsp}return Math.max(_uc[id]||0,+((stats[id]||{}).aceptados)||0)};
-const visible=o=>!!o&&(o.ejemplo||conPlan(o)||usados(o._id)<GRATIS);
+const visible=o=>!!o&&(o.ejemplo||(!!fotosP[o._id]&&(conPlan(o)||usados(o._id)<GRATIS)));
+const cara=(u,px)=>okImg(fotosP[u])?`<img class="cara" src="${fotosP[u]}" alt="" width="${px}" height="${px}" style="width:${px}px;height:${px}px">`:'';
 const planBox=o=>{const pr=isOn(o,'pro'),ds=isOn(o,'dst'),u=usados(o._id),q=Math.max(0,GRATIS-u);
   const t=ds?'Fix Top':pr?'Fix Activo':q?'Prueba gratis':'Perfil oculto';
   const d=ds?'Fix Top activo hasta el '+esc(fdate(o.dst))+'. Apareces entre los primeros de tu comuna.':pr?'Fix Activo hasta el '+esc(fdate(o.pro))+'. Tu perfil está visible para los clientes.':q?`Puedes aceptar ${q===1?'1 trabajo gratis más':q+' trabajos gratis'} (de ${GRATIS}). Después, para aceptar más trabajos y seguir apareciendo, activa un plan.`:`Ya aceptaste tus ${GRATIS} trabajos gratis. Para aceptar más y volver a aparecer en las búsquedas, activa Fix Activo o Fix Top.`;
@@ -488,7 +491,7 @@ function render(){
   $('rTitle').textContent='En '+where;$('rCount').textContent=rq.length+(rq.length===1?' pedido':' pedidos');
   $('rList').innerHTML=rq.length?rq.map(rcard).join(''):`<div class="empty"><b>Sin pedidos por ahora</b>No hay pedidos en ${esc(where)}. ¿Necesitas algo? Publica el tuyo.</div>`;
   const mine=ofs.find(o=>o._id===me),av=mine&&avg(me);
-  $('meBox').innerHTML=!me?'':mine?`${pcard(mine)}<button class="btn alt full" style="margin-top:10px" data-act="hor">🕒 Mis horarios: ${esc(mine.horario?hTxt(mine.horario):'sin definir, toca para configurar')}</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div class="rq"><small style="color:var(--mut)">Calificación</small><b style="font-size:22px">${av?av.a.toFixed(1)+' ★':'—'}</b></div><div class="rq"><small style="color:var(--mut)">Reseñas</small><b style="font-size:22px">${av?av.n:0}</b></div></div><button class="btn alt full" style="margin-top:10px" data-act="offer">Editar mi perfil</button>`:`<div class="empty"><b>¿Haces trabajos en casas?</b>Crea tu perfil gratis con fotos, precios y comunas.<br><br><button class="btn" data-act="offer">Crear mi perfil</button></div>`;
+  $('meBox').innerHTML=!me?'':mine?`${okImg(fotosP[me])?'':`<div class="note" style="margin-bottom:10px"><b>Tu perfil no aparece en las búsquedas.</b> Sube tu foto de perfil para que los clientes te encuentren.<button class="btn full" style="margin-top:8px" data-act="foto">📷 Subir mi foto</button></div>`}${pcard(mine)}<button class="btn alt full" style="margin-top:10px" data-act="hor">🕒 Mis horarios: ${esc(mine.horario?hTxt(mine.horario):'sin definir, toca para configurar')}</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div class="rq"><small style="color:var(--mut)">Calificación</small><b style="font-size:22px">${av?av.a.toFixed(1)+' ★':'—'}</b></div><div class="rq"><small style="color:var(--mut)">Reseñas</small><b style="font-size:22px">${av?av.n:0}</b></div></div><button class="btn alt full" style="margin-top:10px" data-act="offer">Editar mi perfil</button>`:`<div class="empty"><b>¿Haces trabajos en casas?</b>Crea tu perfil gratis con fotos, precios y comunas.<br><br><button class="btn" data-act="offer">Crear mi perfil</button></div>`;
   $('mePlan').innerHTML=mine?planBox(mine):'<div class="empty" style="padding:18px">Crea tu perfil para ver los planes Fix.</div>';
   if($('ov').classList.contains('on')&&!$('plan').hidden)drawPlan();
   renderRes();
@@ -498,8 +501,8 @@ function render(){
   renderSafe();renderFeed();if(shOn('trab'))drawTrab();
 }
 function pcard(o){
-  const c=CAT[(o.servicios||[])[0]?.cat]||CATS[0],ph=(o.fotos||[]).filter(okImg)[0],av=avg(o._id),mp=minP(o);
-  return `<button class="pc${isOn(o,'dst')?' dst':''}" data-act="det" data-id="${esc(o._id)}">${ph?`<img class="th" src="${ph}" alt="">`:`<span class="th" style="background:${c.b}">${ico(c)}</span>`}
+  const c=CAT[(o.servicios||[])[0]?.cat]||CATS[0],fc=okImg(fotosP[o._id])?fotosP[o._id]:'',ph=fc||(o.fotos||[]).filter(okImg)[0],av=avg(o._id),mp=minP(o);
+  return `<button class="pc${isOn(o,'dst')?' dst':''}" data-act="det" data-id="${esc(o._id)}">${ph?`<img class="th${fc?' cara':''}" src="${ph}" alt="">`:`<span class="th" style="background:${c.b}">${ico(c)}</span>`}
   <span style="display:grid;gap:3px;align-content:center"><span class="nm">${esc(o.nombre)}${o.ejemplo?'<span class="badge">EJEMPLO</span>':''}${vb(o)}${bdg(o)}</span>
   <span class="meta">${o.ejemplo?'':fxb(o._id)}${av?`<span class="st">★ ${av.a.toFixed(1)} <i>(${av.n})</i></span>·`:'<span>Nuevo</span>·'}<span>${esc(o.comuna)}</span></span>
   <span class="meta">${esc((o.servicios||[]).map(s=>CAT[s.cat]?.s).filter(Boolean).join(' · '))}</span>
@@ -508,7 +511,7 @@ function pcard(o){
 function rcard(p){
   const c=CAT[p.cat]||CATS[0],mine=p._uid===me,k=p._uid+'~'+p.id;
   const offs=mine?Object.entries(rsp).filter(([u,r])=>u!==me&&r&&r.ofp&&r.ofp[k]&&!blk.includes(u)&&ofs.some(o=>o._id===u)).map(([u,r])=>({u,t:String(r.ofp[k].t||'')})):[];
-  return `<article class="rq"><div class="top"><span class="th" style="background:${c.b}">${ico(c)}</span><div><b>${esc(p.nombre)} busca ${esc(c.n.toLowerCase())}</b><div class="meta">${esc(p.comuna)} · ${esc(fdate(p.creado))}</div></div></div>
+  return `<article class="rq"><div class="top"><span class="th" style="background:${c.b}">${ico(c)}</span><div><b>${cara(p._uid,22)?`<span style="display:inline-flex;vertical-align:middle;margin-right:6px">${cara(p._uid,22)}</span>`:''}${esc(p.nombre)} busca ${esc(c.n.toLowerCase())}</b><div class="meta">${esc(p.comuna)} · ${esc(fdate(p.creado))}</div></div></div>
   <div style="display:flex;gap:6px;flex-wrap:wrap">${p.cuando?`<span class="when">${esc(p.cuando)}</span>`:''}${+p.presupuesto>0?`<span class="when" style="color:var(--acc)">${esc(clp(+p.presupuesto))}</span>`:''}</div>
   ${p.detalle?`<div style="font-size:14px">${esc(p.detalle)}</div>`:''}
   ${offs.length?`<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px"><b style="font-size:13px">${offs.length===1?'1 vecino ofrece':offs.length+' vecinos ofrecen'} ayuda</b>${offs.map(x=>`<div class="rv"><b>${esc(nomOf(x.u))}</b> ${vb(ofs.find(o=>o._id===x.u))}<div>${esc(x.t)}</div><div class="rowb" style="margin-top:6px"><button class="btn alt" data-act="det" data-id="${esc(x.u)}">Ver perfil</button><button class="btn" data-act="eleg" data-u="${esc(x.u)}" data-id="${esc(p.id)}">Elegir</button></div></div>`).join('')}</div>`:''}
@@ -520,7 +523,7 @@ function drawDet(){
   const c=CAT[(o.servicios||[])[0]?.cat]||CATS[0],ph=(o.fotos||[]).filter(okImg).slice(0,4),av=avg(o._id),w=wa(o.telefono,'Hola, te vi en Fixa y quiero consultar por tus servicios.'),cov=(o.cobertura||[]).filter(x=>x!==o.comuna);
   const l=(revs[o._id]||[]).slice().sort((a,b)=>String(b.f).localeCompare(String(a.f))),can=o._id!==me&&!o.ejemplo&&done.has(me+'>'+o._id);
   $('det').innerHTML=`${ph.length?`<div class="gal">${ph.map(s=>`<img src="${s}" alt="Trabajo de ${esc(o.nombre)}">`).join('')}</div>`:`<div class="ban" style="background:${c.b}">${ico(c)}</div>`}
-  <div style="margin:14px 0 4px"><h2>${esc(o.nombre)}${o.ejemplo?'<span class="badge">EJEMPLO</span>':''}${vb(o)}${bdg(o)}</h2><div class="meta" style="font-size:14px">${av?`<span class="st">★ ${av.a.toFixed(1)} <i>(${av.n} reseña${av.n>1?'s':''})</i></span>·`:''}<span>${esc(o.comuna)}, ${esc(o.region)}</span></div></div>
+  <div style="margin:14px 0 4px;display:flex;gap:12px;align-items:center">${cara(o._id,64)}<div><h2>${esc(o.nombre)}${o.ejemplo?'<span class="badge">EJEMPLO</span>':''}${vb(o)}${bdg(o)}</h2><div class="meta" style="font-size:14px">${av?`<span class="st">★ ${av.a.toFixed(1)} <i>(${av.n} reseña${av.n>1?'s':''})</i></span>·`:''}<span>${esc(o.comuna)}, ${esc(o.region)}</span></div></div></div>
   ${!o.ejemplo&&o._id!==me?`<button class="btn full" style="margin-top:10px" data-act="sol" data-id="${esc(o._id)}">Solicitar servicio</button>`:''}
   ${o._id!==me?`<button class="btn full" style="margin-top:8px;background:#0c1511" data-act="botp">Tomar hora con Fixy</button>`:`<div class="note" style="margin-top:10px">Este es tu perfil. Así lo ven los clientes.</div>`}
   <div class="note" style="margin:10px 0">${o.ejemplo?'Perfil de ejemplo: el contacto está desactivado.':(isVer(o._id)?'✓ Identidad verificada por Fixa. ':'Este vecino aún no verifica su identidad. ')+'Cuando acepte tu solicitud, coordinan por el chat de la app. Su WhatsApp solo se comparte si él lo autoriza.'}</div>
@@ -646,6 +649,7 @@ function openReq(){
   if(banGate())return;
   const mine=ofs.find(x=>x._id===me)||{},last=pes.find(p=>p._uid===me)||{};
   if(!me){openLogin('Inicia sesión para publicar un pedido.');return}
+  if(!isVer(me)){verAviso='Para publicar un pedido, primero verifica tu identidad con tu carnet. Toma unos 2 minutos.';openVer();return}
   $('qErr').textContent='';
   $('qNom').value=last.nombre||mine.nombre||'';$('qCat').value=f.cat;
   $('qReg').value=f.reg||last.region||'';fillQ(f.com||last.comuna);$('qWhen').value='';$('qDet').value='';$('qPre').value='';
@@ -655,6 +659,7 @@ $('fReq').onsubmit=async e=>{
   e.preventDefault();const err=$('qErr');
   if(!$('qLeg').checked){err.textContent='Acepta los términos para continuar.';return}
   if(!db||!me){err.textContent='No se puede publicar desde esta vista.';return}
+  if(!isVer(me)){verAviso='Para publicar un pedido, primero verifica tu identidad con tu carnet.';openVer();return}
   const mineP=pes.filter(p=>p._uid===me).map(({_uid,...p})=>p);
   if(mineP.length>=5){err.textContent='Máximo 5 pedidos activos. Borra uno resuelto.';return}
   const p={id:'p'+Date.now().toString(36),nombre:$('qNom').value.trim(),cat:$('qCat').value,region:$('qReg').value,comuna:$('qCom').value,cuando:$('qWhen').value.trim(),detalle:$('qDet').value.trim(),presupuesto:Math.max(0,+$('qPre').value||0),creado:today()};
@@ -828,6 +833,7 @@ async function sendBot(d){
   if(d.prov.id===me){bub('No puedes tomar una hora contigo mismo. Elige a otro vecino.','bot');return openBot({nom:d.nom})}
   const mine=myJobs();if(mine.length>=50){bub('Tienes demasiados servicios guardados. Borra algunos terminados en Pedidos.','bot');return}
   if(pendientes()>=MAX_PEND){bub(PEND_MSG,'bot');return}
+  if(!isVer(me)){bub('Para pedir una hora, primero verifica tu identidad con tu carnet. Toma unos 2 minutos.','bot');verAviso='Para pedir una hora, primero verifica tu identidad con tu carnet.';openVer();return}
   const j={id:nid(),prov:d.prov.id,cat:d.cat,cuando:`${d.diaL} a las ${d.hora}`,fecha:d.dia,hora:d.hora,sector:d.com,detalle:'Hora pedida con Fixy',pago:'directo',monto:0,estado:'activo',creado:today(),nomCli:d.nom,msgs:[],ped:''};
   const w=bub('Enviando…','bot typing');
   try{await saveMyJobs([j,...mine]);w.remove()}catch(x){w.remove();bub(errMsg(x),'bot');return ask('¿Intento de nuevo?',[{l:'Sí',v:1},{l:'Cerrar',v:0}],null,v=>v?sendBot(d):$('cX').click())}
@@ -888,10 +894,35 @@ async function responder(key,accion){
   catch(x){const mo=x&&x.details&&x.details.motivo;
     if(mo==='verificar'){openVer();return false}
     if(mo==='plan'){openSh('plan');drawPlan();return false}
+    if(mo==='foto'){fotoMsg='Para aceptar trabajos, sube tu foto de perfil.';pedirFoto();return false}
     if(mo==='telefono'){openOffer();$('oErr').textContent='Para aceptar trabajos, confirma tu celular con el código por SMS.';return false}
     const m=(x&&x.message)||'No se pudo guardar. Revisa tu conexión e intenta de nuevo.';
     actMsg=m;if(shOn('trab'))drawTrab();else alert(m);return false}
 }
+/* Foto de perfil: obligatoria para quien ofrece servicios, recomendada para clientes.
+   Se puede tomar en el momento o elegir de la galería si es de las últimas 2 semanas.
+   El servidor revisa que sea solo la cara, decente, y la compara con la cédula verificada. */
+const FOTO_DIAS=14;
+function fotoBox(){
+  const tiene=okImg(fotosP[me]),trab=!!ofs.find(x=>x._id===me),v=isVer(me);
+  const txt=tiene?'Así te ven los demás vecinos. Puedes cambiarla cuando quieras.'
+   :trab?'<b>Obligatoria para ofrecer servicios.</b> Tu perfil no aparece en las búsquedas hasta que la subas.'
+   :'<b>Recomendada.</b> Los vecinos confían más cuando ven tu cara antes de ir a tu casa.';
+  const reglas='Solo tu cara, de frente y con buena luz. Sin lentes de sol, gorro ni filtros. Se compara con la foto de tu cédula.';
+  return `<div class="sbox"><div style="display:flex;gap:12px;align-items:center">${tiene?cara(me,72):'<span class="cara" style="width:72px;height:72px;display:grid;place-items:center;background:var(--sf2);font-size:30px">🙂</span>'}<span style="color:var(--mut);font-size:14px">${txt}</span></div>
+  <small style="color:var(--mut)">${reglas}</small>${fotoMsg?`<p class="err" style="margin:0">${esc(fotoMsg)}</p>`:''}
+  ${v?`<button class="btn${tiene?' alt':''} full" data-act="foto"${fotoCargando?' disabled':''}>${fotoCargando?'Revisando tu foto…':tiene?'Cambiar foto':'📷 Tomar o elegir foto'}</button>`
+   :`<button class="btn alt full" data-act="ver">Primero verifica tu identidad</button>`}</div>`}
+function pedirFoto(){if(!me)return;document.querySelector('.nav [data-tab=vMe]')?.click();if(!isVer(me)){openVer();return}renderSafe();$('fotoIn').click()}
+$('fotoIn').onchange=async e=>{
+  const fl=e.target.files[0];e.target.value='';if(!fl)return;
+  const ex=await exifFecha(fl).catch(()=>null),t=ex||fl.lastModified||Date.now(),now=Date.now();
+  if(t>now+15*60000||now-t>FOTO_DIAS*864e5){fotoMsg='Esa foto tiene más de 2 semanas. Tómate una ahora o elige una más reciente.';renderSafe();return}
+  fotoMsg='';fotoCargando=true;renderSafe();
+  try{const img=await shrinkTo(fl,480,.8);const r=await fnc('fotoPerfil')({img,t});
+    fotoMsg=r.data&&r.data.ok?'':((r.data&&r.data.motivo)||'La foto no pasó la revisión. Prueba con otra.')}
+  catch(x){const mo=x&&x.details&&x.details.motivo;if(mo==='verificar'){fotoCargando=false;openVer();renderSafe();return}fotoMsg=(x&&x.message)||'No se pudo subir la foto. Intenta de nuevo.'}
+  fotoCargando=false;renderSafe()};
 const setAdm=patch=>db.doc('admin/estado').set({...adm,...patch});
 const setBlk=l=>db.doc('prefs/'+me).set({blk:l});
 const shrinkTo=(file,max,q)=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q))};im.onerror=no;im.src=u});
@@ -920,6 +951,7 @@ function renderSafe(){
    :(dE==='Not Started'||dE==='In Progress')&&volvioVer?box('Confirmando tu verificación…','Estamos recibiendo el resultado. Esto puede tardar unos segundos.')
    :dE==='Not Started'||dE==='In Progress'?box('Verificación sin terminar','Empezaste a verificarte pero no terminaste. Puedes continuar donde quedaste.','Continuar verificación')
    :box('Verifica tu identidad','Toma unos 2 minutos: una foto de tu cédula por ambos lados y una prueba rápida con la cámara para confirmar que eres tú. Los perfiles con la insignia VERIFICADO generan más confianza.','Verificar ahora');
+  $('meFoto').innerHTML=ok?fotoBox():'';
   const up=j=>j.estado==='activo'&&j.pe!=='terminado'&&j.pe!=='rechazado';
   const J=ok?jobs().filter(j=>j._cli===me||j.prov===me).sort((a,b)=>(up(b)-up(a))||(up(a)?String((a.fecha||'9')+(a.hora||'')).localeCompare(String((b.fecha||'9')+(b.hora||''))):String(b.creado).localeCompare(String(a.creado)))):[];
   const nNew=J.filter(j=>j.prov===me&&j.estado==='activo'&&!j.pe).length,nRem=J.filter(j=>j.prov===me&&j.estado==='activo'&&j.pe==='aceptado'&&isPast(j)).length,
@@ -949,6 +981,7 @@ function openSol(pid,pre){
   if(banGate())return;
   pre=pre||{};const o=ofs.find(x=>x._id===pid);if(!o)return;
   if(!me){openLogin('Inicia sesión para solicitar servicios.');return}
+  if(!isVer(me)){verAviso='Para solicitar un servicio, primero verifica tu identidad con tu carnet. Toma unos 2 minutos.';openVer();return}
   if(o._id!==me&&!visible(o)){$('status').hidden=false;$('status').textContent='Este vecino no está recibiendo solicitudes por ahora.';return}
   const sv=(o.servicios||[]).filter(s=>CAT[s.cat]),last=myJobs()[0]||{},cat=pre.cat&&sv.some(s=>s.cat===pre.cat)?pre.cat:(sv[0]||{}).cat;
   const pr=c=>{const s=sv.find(x=>x.cat===c);return s&&+s.precio>0?+s.precio:''};
@@ -972,6 +1005,7 @@ $('shSol').addEventListener('submit',async e=>{
   const pago='directo',monto=0;
   const mine=myJobs();if(mine.length>=50){err.textContent='Tienes demasiados servicios guardados.';return}
   if(pendientes()>=MAX_PEND){err.textContent=PEND_MSG;return}
+  if(!isVer(me)){verAviso='Para solicitar un servicio, primero verifica tu identidad con tu carnet.';openVer();return}
   const fe=$('sDia').value,ho=$('sHora').value;if(!fe||!ho){err.textContent='Elige un día y una hora libres.';return}
   const j={id:nid(),prov:solCtx.pid,cat:$('sCat').value,cuando:`${$('sDia').selectedOptions[0].textContent} a las ${ho}`,fecha:fe,hora:ho,sector:$('sSec').value.trim(),detalle:$('sDet').value.trim(),pago,monto,estado:'activo',creado:today(),nomCli:$('sNom').value.trim(),msgs:[],ped:solCtx.ped};
   $('sOk').disabled=true;
@@ -1197,8 +1231,10 @@ $('shRep').addEventListener('submit',async e=>{
   catch(x){$('rpE').textContent=errMsg(x);$('rpOk').disabled=false}
 });
 /* verificación de identidad automática con Didit (cédula + prueba de vida + coincidencia de rostro) */
+let verAviso='';
 function openVer(){
-  $('shVer').innerHTML=`<h2>Verificación de identidad</h2><p style="margin:0;color:var(--mut);font-size:14px">La verificación la hace <b>Didit</b>, un servicio especializado. Te pedirá:</p>
+  const av=verAviso;verAviso='';
+  $('shVer').innerHTML=`<h2>Verificación de identidad</h2>${av?`<div class="note" style="margin:6px 0 10px">${esc(av)}</div>`:''}<p style="margin:0;color:var(--mut);font-size:14px">La verificación la hace <b>Didit</b>, un servicio especializado. Te pedirá:</p>
   <div class="rq" style="margin:10px 0;font-size:14px"><b>1. Tu cédula por ambos lados</b><b>2. Una prueba rápida con la cámara frontal</b><span style="color:var(--mut)">Fixa solo guarda si quedaste verificado o no. Tus fotos no se guardan en Fixa.</span></div>
   ${legalChk('vLeg')}<p class="err" id="vE"></p>
   <button class="btn full" id="vOk" data-act="vgo">Comenzar verificación</button>`;
@@ -1286,6 +1322,7 @@ document.addEventListener('click',async e=>{
   else if(a==='legalok'){shPrev?openSh(shPrev):closeSh()}
   else if(!me){openLogin();return}
   else if(a==='ver')openVer();
+  else if(a==='foto')pedirFoto();
   else if(a==='delacc')openDel();
   else if(a==='ofp')openOfp(b.dataset.uid,b.dataset.id);
   else if(a==='eleg'){const p=pes.find(x=>x._uid===me&&x.id===b.dataset.id);if(p)openSol(b.dataset.u,{cat:p.cat,det:p.detalle,when:p.cuando,ped:p.id})}
@@ -1350,6 +1387,7 @@ render();
   db.collection('pedidos').limit(1000).onSnapshot(s=>{pes=s.docs.flatMap(d=>(d.data().items||[]).filter(p=>p&&typeof p==='object').map(p=>({...p,_uid:d.id})));render()},()=>{});
   db.collection('resenas').limit(1000).onSnapshot(s=>{revRaw=s.docs.map(d=>({id:d.id,r:d.data().r||{}}));recalc();render()},()=>{});
   const lerr=x=>{if(!me)return;$('status').hidden=false;$('status').textContent='No se pudieron cargar tus solicitudes'+(x&&x.code==='permission-denied'?' (permiso denegado: revisa las reglas de Firestore).':'. Recarga la página.')};
+  db.collection('fotos').limit(3000).onSnapshot(s=>{fotosP={};for(const d of s.docs){const v=d.data();if(v&&okImg(v.img))fotosP[d.id]=v.img}render()},()=>{});
   db.collection('stats').limit(2000).onSnapshot(s=>{stats={};for(const d of s.docs)stats[d.id]=d.data()||{};render()},()=>{});
   const okJ=j=>j&&typeof j==='object'&&j.id&&j.prov;
   if(owner){

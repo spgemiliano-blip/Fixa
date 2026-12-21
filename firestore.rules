@@ -45,10 +45,23 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Identidad verificada (Didit o verificación manual del administrador)
+    function verified(uid) {
+      return (exists(/databases/$(database)/documents/verificaciones/$(uid))
+              && get(/databases/$(database)/documents/verificaciones/$(uid)).data.get('verificado', false) == true)
+        || (exists(/databases/$(database)/documents/admin/estado)
+              && get(/databases/$(database)/documents/admin/estado).data.get('verificados', {}).get(uid, null) != null);
+    }
+
+    // Para agregar un pedido o una solicitud hay que tener la identidad verificada (borrar o cancelar siempre se puede)
+    function agrega() {
+      return request.resource != null
+        && request.resource.data.get('items', []).size() > (resource == null ? 0 : resource.data.get('items', []).size());
+    }
     // Pedidos publicados
     match /pedidos/{uid} {
       allow read: if true;
-      allow write: if (isMe(uid) && !banned()) || isAdmin();
+      allow write: if (isMe(uid) && !banned() && (!agrega() || verified(uid))) || isAdmin();
     }
 
     // Reseñas: públicas; solo las escribe el servidor (dejarResena), que revisa que el servicio se hizo de verdad
@@ -67,20 +80,13 @@ service cloud.firestore {
     // Privado: solo el cliente dueño (y el administrador). El vecino ve los suyos en bandeja/{uid}.
     match /trabajos/{uid} {
       allow read: if isMe(uid) || isAdmin();
-      allow write: if isMe(uid) && !banned();
+      allow write: if isMe(uid) && !banned() && (!agrega() || verified(uid));
     }
     // Bandeja del vecino, respuestas que recibe el cliente y contadores: los escribe solo el servidor
     match /bandeja/{uid} { allow read: if isMe(uid) || isAdmin(); allow write: if false; }
     match /miresp/{uid}  { allow read: if isMe(uid) || isAdmin(); allow write: if false; }
     match /stats/{uid}   { allow read: if true; allow write: if false; }
 
-    // Identidad verificada (Didit o verificación manual del administrador)
-    function verified(uid) {
-      return (exists(/databases/$(database)/documents/verificaciones/$(uid))
-              && get(/databases/$(database)/documents/verificaciones/$(uid)).data.get('verificado', false) == true)
-        || (exists(/databases/$(database)/documents/admin/estado)
-              && get(/databases/$(database)/documents/admin/estado).data.get('verificados', {}).get(uid, null) != null);
-    }
 
     // Respuestas del vecino: aceptar/rechazar/terminar (campo t) solo por el servidor (responderTrabajo).
     // El vecino verificado solo escribe sus ofertas de ayuda a pedidos (campo ofp).
@@ -177,6 +183,9 @@ service cloud.firestore {
       allow read: if isMe(uid);
       allow write: if false;
     }
+    // Foto de perfil aprobada (cara comparada con la cédula): pública, solo la escribe el servidor
+    match /fotos/{uid}        { allow read: if true; allow write: if false; }
+    match /fotoIntentos/{uid} { allow read, write: if false; }
     // Resultado de la verificación con Didit: público para mostrar la insignia, solo lo escribe el servidor
     match /verificaciones/{uid} {
       allow read: if true;
