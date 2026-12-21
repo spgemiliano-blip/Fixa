@@ -430,7 +430,7 @@ const minP=o=>{const p=(o.servicios||[]).map(s=>+s.precio).filter(x=>x>0);return
 const GRATIS=2; /* trabajos que se pueden aceptar gratis; después hay que tener un plan para aceptar más y seguir apareciendo */
 const PLANES={pro:{n:'Fix Activo',p:3990,per:'mes',dias:30,r:'Para seguir apareciendo y recibir clientes.',b:['Tu perfil sigue visible en las búsquedas de tus comunas','Recibes solicitudes y horas con Fixy sin límite','Insignia FIX en tu perfil']},dst:{n:'Fix Top',p:8990,per:'mes',dias:30,r:'Para salir de los primeros y conseguir más clientes.',b:['Todo lo de Fix Activo','Apareces entre los primeros de tu comuna','Marco de color y etiqueta FIX TOP','Fixy te recomienda primero al tomar hora']}};
 /* pago en línea con Webpay: activo en el sitio de pruebas; en fixaapp.cl se activa cuando Transbank entregue el código de comercio */
-const COBRO=['fixa-qa.netlify.app','localhost'].includes(location.hostname);
+const COBRO=['fixaapp.cl','www.fixaapp.cl','fixa-qa.netlify.app','localhost'].includes(location.hostname);
 let pagoAviso='',fotosP={},fotoMsg='',fotoCargando=false,fotoAcepto=false;
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
@@ -449,7 +449,7 @@ const planBox=o=>{const pr=isOn(o,'pro'),ds=isOn(o,'dst'),u=usados(o._id),q=Math
 function drawPlan(msg,pago){
   const o=ofs.find(x=>x._id===me);if(!o){closeSh();return}
   msg=msg||pagoAviso;
-  if(pago&&PLANES[pago]&&COBRO){const p=PLANES[pago],qa=location.hostname!=='fixaapp.cl';$('plan').innerHTML=`<h2>${esc(p.n)}: ${esc(clp(p.p))} / ${p.per}</h2><p style="margin:0;color:var(--mut);font-size:14px">Pagas una sola vez con tarjeta de débito, crédito o prepago en Webpay de Transbank. Tu plan se activa al instante por ${p.dias} días y no se renueva solo.</p>
+  if(pago&&PLANES[pago]&&COBRO){const p=PLANES[pago],qa=!/fixaapp\.cl$/.test(location.hostname);$('plan').innerHTML=`<h2>${esc(p.n)}: ${esc(clp(p.p))} / ${p.per}</h2><p style="margin:0;color:var(--mut);font-size:14px">Pagas una sola vez con tarjeta de débito, crédito o prepago en Webpay de Transbank. Tu plan se activa al instante por ${p.dias} días y no se renueva solo.</p>
   ${qa?`<div class="rq" style="margin:12px 0;font-size:14px"><b>Sitio de pruebas: no se cobra dinero real</b><span style="color:var(--mut)">Usa la tarjeta de prueba Visa 4051 8856 0044 6623, CVV 123, cualquier fecha futura. Si te pide RUT y clave: 11.111.111-1 y 123.</span></div>`:''}
   <p class="err">${esc(msg||'')}</p><button class="btn full" data-act="pay" data-k="${pago}">Pagar con Webpay</button><button class="btn alt full" data-act="plan" style="margin-top:8px">Volver a los planes</button>`;return}
   if(pago&&PLANES[pago]){const p=PLANES[pago];$('plan').innerHTML=`<h2>${esc(p.n)}: ${esc(clp(p.p))} / ${p.per}</h2><p style="margin:0;color:var(--mut);font-size:14px">Mientras activamos el pago en línea, el plan se paga por transferencia. Cuando confirmemos el pago, lo activamos por ${p.dias} días.</p>
