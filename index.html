@@ -187,9 +187,9 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
   <div class="sec"><h2>Cómo funciona</h2>
     <div class="list">
       <div class="rq"><b>1. Busca o publica una solicitud</b><span style="color:var(--mut);font-size:14px">Filtra por comuna y servicio, o publica lo que necesitas.</span></div>
-      <div class="rq"><b>2. Solicita y coordina</b><span style="color:var(--mut);font-size:14px">Solo vecinos con ✓ VERIFICADO pueden aceptar trabajos. Cuando el vecino acepta, se abre un chat para coordinar la dirección, la hora y la forma de pago.</span></div>
+      <div class="rq"><b>2. Solicita y coordina</b><span style="color:var(--mut);font-size:14px">Para pedir o aceptar trabajos, todos verifican su identidad con su carnet, y quien ofrece servicios muestra una foto real de su cara. Cuando el vecino acepta, se abre un chat para coordinar la dirección, la hora y la forma de pago.</span></div>
       <div class="rq"><b>3. Confirma y califica</b><span style="color:var(--mut);font-size:14px">El vecino sube fotos del antes y el después, Fixa las revisa y tú dejas tu reseña.</span></div>
-      <div class="rq"><b>¿Ofreces servicios?</b><span style="color:var(--mut);font-size:14px">Crear tu perfil es gratis y puedes aceptar tus primeros 2 trabajos gratis. Para aceptar más, eliges un plan desde $3.990 al mes. Sin cobros automáticos.</span></div>
+      <div class="rq"><b>¿Ofreces servicios?</b><span style="color:var(--mut);font-size:14px">Crear tu perfil es gratis: confirmas tu celular, verificas tu identidad y subes una foto de tu cara. Puedes aceptar tus primeros 2 trabajos gratis. Para aceptar más, eliges un plan desde $3.990 al mes. Sin cobros automáticos.</span></div>
     </div>
     <p style="color:var(--mut);font-size:12.5px;margin:16px 0 0">El pago del servicio se acuerda directo con el vecino. Nunca entregues claves ni datos bancarios por chat, y reporta cualquier problema.</p>
   </div>
@@ -431,7 +431,7 @@ const GRATIS=2; /* trabajos que se pueden aceptar gratis; después hay que tener
 const PLANES={pro:{n:'Fix Activo',p:3990,per:'mes',dias:30,r:'Para seguir apareciendo y recibir clientes.',b:['Tu perfil sigue visible en las búsquedas de tus comunas','Recibes solicitudes y horas con Fixy sin límite','Insignia FIX en tu perfil']},dst:{n:'Fix Top',p:8990,per:'mes',dias:30,r:'Para salir de los primeros y conseguir más clientes.',b:['Todo lo de Fix Activo','Apareces entre los primeros de tu comuna','Marco de color y etiqueta FIX TOP','Fixy te recomienda primero al tomar hora']}};
 /* pago en línea con Webpay: activo en el sitio de pruebas; en fixaapp.cl se activa cuando Transbank entregue el código de comercio */
 const COBRO=['fixaapp.cl','www.fixaapp.cl','fixa-qa.netlify.app','localhost'].includes(location.hostname);
-let pagoAviso='',fotosP={},fotoMsg='',fotoCargando=false,fotoAcepto=false;
+let pagoAviso='',fotosP={},fotoOk={},fotoMsg='',fotoCargando=false,fotoAcepto=false;
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)};
@@ -440,7 +440,8 @@ const bdg=o=>isOn(o,'dst')?'<span class="badge dst">FIX TOP</span>':isOn(o,'pro'
 const conPlan=o=>isOn(o,'pro')||isOn(o,'dst');
 let _uc=null,_ucT=null,_ucR=null;
 const usados=id=>{if(_ucT!==tbRaw||_ucR!==rsp){_uc={};for(const j of jobs())if(j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado'||j.pe==='aceptado'))_uc[j.prov]=(_uc[j.prov]||0)+1;_ucT=tbRaw;_ucR=rsp}return Math.max(_uc[id]||0,+((stats[id]||{}).aceptados)||0)};
-const visible=o=>!!o&&(o.ejemplo||(!!fotosP[o._id]&&(conPlan(o)||usados(o._id)<GRATIS)));
+const tieneFoto=u=>!!fotosP[u]||!!fotoOk[u];
+const visible=o=>!!o&&(o.ejemplo||(tieneFoto(o._id)&&(conPlan(o)||usados(o._id)<GRATIS)));
 const cara=(u,px)=>okImg(fotosP[u])?`<img class="cara" src="${fotosP[u]}" alt="" width="${px}" height="${px}" style="width:${px}px;height:${px}px">`:'';
 const planBox=o=>{const pr=isOn(o,'pro'),ds=isOn(o,'dst'),u=usados(o._id),q=Math.max(0,GRATIS-u);
   const t=ds?'Fix Top':pr?'Fix Activo':q?'Prueba gratis':'Perfil oculto';
@@ -491,7 +492,7 @@ function render(){
   $('rTitle').textContent='En '+where;$('rCount').textContent=rq.length+(rq.length===1?' pedido':' pedidos');
   $('rList').innerHTML=rq.length?rq.map(rcard).join(''):`<div class="empty"><b>Sin pedidos por ahora</b>No hay pedidos en ${esc(where)}. ¿Necesitas algo? Publica el tuyo.</div>`;
   const mine=ofs.find(o=>o._id===me),av=mine&&avg(me);
-  $('meBox').innerHTML=!me?'':mine?`${okImg(fotosP[me])?'':`<div class="note" style="margin-bottom:10px"><b>Tu perfil no aparece en las búsquedas.</b> Sube tu foto de perfil para que los clientes te encuentren.<button class="btn full" style="margin-top:8px" data-act="foto">📷 Subir mi foto</button></div>`}${pcard(mine)}<button class="btn alt full" style="margin-top:10px" data-act="hor">🕒 Mis horarios: ${esc(mine.horario?hTxt(mine.horario):'sin definir, toca para configurar')}</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div class="rq"><small style="color:var(--mut)">Calificación</small><b style="font-size:22px">${av?av.a.toFixed(1)+' ★':'—'}</b></div><div class="rq"><small style="color:var(--mut)">Reseñas</small><b style="font-size:22px">${av?av.n:0}</b></div></div><button class="btn alt full" style="margin-top:10px" data-act="offer">Editar mi perfil</button>`:`<div class="empty"><b>¿Haces trabajos en casas?</b>Crea tu perfil gratis con fotos, precios y comunas.<br><br><button class="btn" data-act="offer">Crear mi perfil</button></div>`;
+  $('meBox').innerHTML=!me?'':mine?`${tieneFoto(me)?'':`<div class="note" style="margin-bottom:10px"><b>Tu perfil no aparece en las búsquedas.</b> Sube tu foto de perfil para que los clientes te encuentren.<button class="btn full" style="margin-top:8px" data-act="foto">📷 Subir mi foto</button></div>`}${pcard(mine)}<button class="btn alt full" style="margin-top:10px" data-act="hor">🕒 Mis horarios: ${esc(mine.horario?hTxt(mine.horario):'sin definir, toca para configurar')}</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div class="rq"><small style="color:var(--mut)">Calificación</small><b style="font-size:22px">${av?av.a.toFixed(1)+' ★':'—'}</b></div><div class="rq"><small style="color:var(--mut)">Reseñas</small><b style="font-size:22px">${av?av.n:0}</b></div></div><button class="btn alt full" style="margin-top:10px" data-act="offer">Editar mi perfil</button>`:`<div class="empty"><b>¿Haces trabajos en casas?</b>Crea tu perfil gratis con fotos, precios y comunas.<br><br><button class="btn" data-act="offer">Crear mi perfil</button></div>`;
   $('mePlan').innerHTML=mine?planBox(mine):'<div class="empty" style="padding:18px">Crea tu perfil para ver los planes Fix.</div>';
   if($('ov').classList.contains('on')&&!$('plan').hidden)drawPlan();
   renderRes();
@@ -962,6 +963,7 @@ function renderSafe(){
    :dE==='Not Started'||dE==='In Progress'?box('Verificación sin terminar','Empezaste a verificarte pero no terminaste. Puedes continuar donde quedaste.','Continuar verificación')
    :box('Verifica tu identidad','Toma unos 2 minutos: una foto de tu cédula por ambos lados y una prueba rápida con la cámara para confirmar que eres tú. Los perfiles con la insignia VERIFICADO generan más confianza.','Verificar ahora');
   $('meFoto').innerHTML=ok?fotoBox():'';
+  for(const id of ['meVer','meFoto'])$(id).parentElement.hidden=!$(id).innerHTML.trim();
   const up=j=>j.estado==='activo'&&j.pe!=='terminado'&&j.pe!=='rechazado';
   const J=ok?jobs().filter(j=>j._cli===me||j.prov===me).sort((a,b)=>(up(b)-up(a))||(up(a)?String((a.fecha||'9')+(a.hora||'')).localeCompare(String((b.fecha||'9')+(b.hora||''))):String(b.creado).localeCompare(String(a.creado)))):[];
   const nNew=J.filter(j=>j.prov===me&&j.estado==='activo'&&!j.pe).length,nRem=J.filter(j=>j.prov===me&&j.estado==='activo'&&j.pe==='aceptado'&&isPast(j)).length,
@@ -972,7 +974,7 @@ function renderSafe(){
   $('secSol').hidden=!Jn.length;$('meSol').innerHTML=Jn.map(solCard).join('');
   $('meTrab').innerHTML=!ok?'<div class="empty" style="padding:18px">Inicia sesión para ver tus solicitudes.</div>':Jup.length?Jup.slice(0,30).map(jobCard).join(''):'<div class="empty" style="padding:18px">No tienes servicios próximos. Cuando pidas o aceptes una hora, aparece aquí con su chat.</div>';
   $('secHist').hidden=!ok||!Jh.length;$('histN').textContent=Jh.length;$('meHist').innerHTML=Jh.slice(0,40).map(jobCard).join('');
-  $('meSeg').innerHTML=!ok?'':`<div class="sbox">${blk.length?`<b style="font-size:14px">Bloqueados</b>${blk.map(u=>`<div class="res"><span>${esc(nomOf(u))}</span><button class="lnk" data-act="unblk" data-id="${esc(u)}">Desbloquear</button></div>`).join('')}`:'<span style="color:var(--mut);font-size:14px">No has bloqueado a nadie.</span>'}
+  $('meSeg').innerHTML=!ok?'<div class="sbox"><button class="btn alt full" data-act="legal">Términos y privacidad</button></div>':`<div class="sbox">${blk.length?`<b style="font-size:14px">Bloqueados</b>${blk.map(u=>`<div class="res"><span>${esc(nomOf(u))}</span><button class="lnk" data-act="unblk" data-id="${esc(u)}">Desbloquear</button></div>`).join('')}`:'<span style="color:var(--mut);font-size:14px">No has bloqueado a nadie.</span>'}
    <button class="btn alt full" data-act="legal">Términos y privacidad</button><button class="lnk" data-act="delacc">Eliminar mi cuenta y mis datos</button></div>`;
   $('secAdm').hidden=!(ok&&owner);
   if(ok&&owner)renderAdm();
@@ -1417,7 +1419,7 @@ render();
     db.doc('miresp/'+me).onSnapshot(d=>{mir=dat(d)||{};join()},lerr);
   }
   db.doc('admin/estado').onSnapshot(d=>{adm=dat(d)||{};render()},()=>{});
-  db.collection('insignias').limit(3000).onSnapshot(s=>{didv={};for(const d of s.docs)didv[d.id]=d.data().nombre||1;render()},()=>{});
+  db.collection('insignias').limit(3000).onSnapshot(s=>{didv={};fotoOk={};for(const d of s.docs){const v=d.data()||{};if(v.nombre!==undefined)didv[d.id]=v.nombre||1;if(v.foto===true)fotoOk[d.id]=1}render()},()=>{});
   if(me)db.doc('verificaciones/'+me).onSnapshot(d=>{myDid=dat(d);render()},()=>{});
   if(me){const evMine={cli:{},prov:{}};for(const f of ['cli','prov'])db.collection('evidencias').where(f,'==',me).limit(300).onSnapshot(s=>{evMine[f]={};for(const d of s.docs){const v=d.data();if(v&&Array.isArray(v.antes)&&Array.isArray(v.despues))evMine[f][d.id]=v}evs={...evMine.cli,...evMine.prov};if(shOn('trab'))drawTrab()},()=>{});
     db.doc('codigos/'+me).onSnapshot(d=>{myCod=dat(d)||{};if(shOn('trab'))drawTrab()},()=>{})}
