@@ -95,8 +95,14 @@ exports.diditWebhook = onRequest({ secrets: [DIDIT_WEBHOOK_SECRET, DIDIT_API_KEY
       actualizado: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
   });
   // Con la identidad aprobada, el nombre del perfil pasa a ser el de la cédula
+  const ins = db.doc("insignias/" + String(vendor_data));
+  if (status !== "Approved") {
+    // Si una verificación nueva no queda aprobada, no se quita una insignia ya ganada salvo que Didit la rechace
+    if (status === "Declined") await ins.delete().catch(() => {});
+  }
   if (status === "Approved") {
     const nom = await nombreVerificado(req.body || {}, session_id);
+    await ins.set({ nombre: nom || "", f: admin.firestore.FieldValue.serverTimestamp() });
     if (nom) {
       await ref.set({ nombre: nom }, { merge: true });
       const of = db.doc("ofertas/" + String(vendor_data));
@@ -720,9 +726,26 @@ exports.moderarChat = onDocumentWrittenWithAuthContext("chats/{id}", async (ev) 
   // Solo se suspende a quien realmente escribió (debe ser el cliente o el vecino de ese chat)
   if (ev.authId && (ev.authId === d.cli || ev.authId === d.prov)) await sancionar(ev.authId);
 });
+/* Datos de contacto en textos públicos (pedidos, perfiles, comunidad): teléfonos, RUT, correos y direcciones
+   se reemplazan por "•••". La dirección y el teléfono se comparten por el chat cuando el servicio está aceptado. */
+const RE_CORREO = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const RE_NUM = /\+?\d[\d\s.\-()/]{6,}\d/g; // se oculta si tiene 8 o más dígitos (celular, fijo, RUT)
+const RE_DIR = /\b(calle|pasaje|psje|pje|avenida|avda|av|camino)\.?\s+[a-záéíóúñü.'\s]{1,30}?\s#?\s*\d{1,5}\b|\b(depto|dpto|departamento|block|torre|casa|parcela|lote|n[°º]|nro|n[uú]mero)\.?\s*#?\s*\d{1,5}\b/gi;
+const RE_NUM2 = /#\s?\d{1,5}\b/g;
+function ocultarDatos(t) {
+  if (typeof t !== "string" || !t) return t;
+  return t.replace(RE_CORREO, "•••").replace(RE_NUM, (m) => (m.replace(/\D/g, "").length >= 8 ? "•••" : m))
+    .replace(RE_DIR, "•••").replace(RE_NUM2, "•••");
+}
+const conDatos = (t) => typeof t === "string" && ocultarDatos(t) !== t;
+
 exports.moderarFeed = onDocumentWritten("feed/{id}", async (ev) => {
   if (!ev.data.after.exists) return;
   const d = ev.data.after.data();
+  if (conDatos(d.texto) || conDatos(d.titulo)) {
+    const fix = {}; for (const k of ["texto", "titulo"]) if (conDatos(d[k])) fix[k] = ocultarDatos(d[k]);
+    return ev.data.after.ref.update(fix);
+  }
   if (!esInsulto([d.texto, d.titulo].filter(Boolean).join(" "))) return;
   await ev.data.after.ref.delete();
   await sancionar(d.uid); // las reglas exigen que uid sea quien publica
@@ -731,6 +754,12 @@ exports.moderarPedidos = onDocumentWritten("pedidos/{uid}", async (ev) => {
   if (!ev.data.after.exists) return;
   const items = ev.data.after.data().items || [];
   const txt = (p) => [p && p.detalle, p && p.titulo, p && p.sector, p && p.nombre, p && p.cuando].filter(Boolean).join(" ");
+  const CAMPOS = ["detalle", "titulo", "sector", "nombre", "cuando"];
+  if (items.some((p) => p && CAMPOS.some((k) => conDatos(p[k])))) {
+    return ev.data.after.ref.update({ items: items.map((p) => {
+      if (!p) return p; const q = { ...p }; for (const k of CAMPOS) if (conDatos(q[k])) q[k] = ocultarDatos(q[k]); return q;
+    }) });
+  }
   if (!items.some((p) => esInsulto(txt(p)))) return;
   await ev.data.after.ref.update({ items: items.filter((p) => !esInsulto(txt(p))) });
   await sancionar(ev.params.uid); // solo el dueño puede escribir su documento de pedidos
@@ -739,6 +768,13 @@ exports.moderarPedidos = onDocumentWritten("pedidos/{uid}", async (ev) => {
 exports.moderarPerfil = onDocumentWritten("ofertas/{uid}", async (ev) => {
   if (!ev.data.after.exists) return;
   const d = ev.data.after.data(), A = ev.data.before.exists ? ev.data.before.data() : {};
+  const priv = ["descripcion", "disponibilidad"].filter((k) => conDatos(d[k]));
+  const servD = (d.servicios || []).some((x) => x && (conDatos(x.detalle) || conDatos(x.d)));
+  if (priv.length || servD) {
+    const fix = {}; for (const k of priv) fix[k] = ocultarDatos(d[k]);
+    if (servD) fix.servicios = (d.servicios || []).map((x) => x ? { ...x, ...(x.detalle ? { detalle: ocultarDatos(x.detalle) } : {}), ...(x.d ? { d: ocultarDatos(x.d) } : {}) } : x);
+    return ev.data.after.ref.update(fix);
+  }
   const campos = ["descripcion", "nombre"].filter((k) => d[k] !== A[k] && esInsulto(d[k]));
   const serv = (d.servicios || []).some((x) => x && esInsulto(x.detalle || x.d || ""));
   if (!campos.length && !serv) return;
@@ -753,7 +789,7 @@ exports.eliminarCuenta = onCall({ timeoutSeconds: 120 }, async (req) => {
   const uid = req.auth && req.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
   const docs = ["trabajos", "resp", "ofertas", "pedidos", "resenas", "verif", "bolsa", "prefs", "privado", "codigos", "reportes",
-    "bandeja", "miresp", "stats", "verificaciones", "fixyUso", "sanciones", "fotos", "fotoIntentos"].map((c) => db.doc(c + "/" + uid));
+    "bandeja", "miresp", "stats", "verificaciones", "fixyUso", "sanciones", "fotos", "fotoIntentos", "insignias"].map((c) => db.doc(c + "/" + uid));
   const qs = [db.collection("chats").where("cli", "==", uid), db.collection("chats").where("prov", "==", uid),
     db.collection("evidencias").where("cli", "==", uid), db.collection("evidencias").where("prov", "==", uid),
     db.collection("feed").where("uid", "==", uid)];
@@ -842,6 +878,7 @@ exports.fotoPerfil = onCall({ secrets: [DIDIT_API_KEY], timeoutSeconds: 60, memo
   const d = req.data || {};
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(d.img || ""));
   if (!m || m[1].length > 400000) throw new HttpsError("invalid-argument", "La foto no es válida. Prueba con otra.");
+  if (d.acepto !== true) throw new HttpsError("failed-precondition", "Para continuar, acepta que comparemos tu foto con la de tu cédula.");
   const t = Number(d.t || 0);
   if (!t || t > Date.now() + 15 * 60000 || Date.now() - t > FOTO_MAX_DIAS * 864e5)
     throw new HttpsError("failed-precondition", `La foto debe ser de las últimas ${FOTO_MAX_DIAS === 14 ? "2 semanas" : FOTO_MAX_DIAS + " días"}. Tómate una ahora.`);
@@ -853,7 +890,7 @@ exports.fotoPerfil = onCall({ secrets: [DIDIT_API_KEY], timeoutSeconds: 60, memo
   const n = await db.runTransaction(async (tx) => {
     const s = await tx.get(iref), k = s.exists && s.data().dia === hoy ? (s.data().n || 0) : 0;
     if (k >= FOTO_INTENTOS) return -1;
-    tx.set(iref, { dia: hoy, n: k + 1 }); return k + 1;
+    tx.set(iref, { dia: hoy, n: k + 1, consentimiento: admin.firestore.FieldValue.serverTimestamp(), consentimientoV: 1 }, { merge: true }); return k + 1;
   });
   if (n < 0) throw new HttpsError("resource-exhausted", "Ya hiciste muchos intentos hoy. Prueba de nuevo mañana.");
   const img = Buffer.from(m[1], "base64");
@@ -869,5 +906,12 @@ exports.fotoPerfil = onCall({ secrets: [DIDIT_API_KEY], timeoutSeconds: 60, memo
   console.log("Foto perfil", uid, fm.ok, fm.score);
   if (!fm.ok) return { ok: false, motivo: "La cara no coincide con la de tu cédula. Usa una foto tuya, actual y bien iluminada." };
   await db.doc("fotos/" + uid).set({ img: "data:image/jpeg;base64," + m[1], f: admin.firestore.FieldValue.serverTimestamp(), score: fm.score || null });
+  return { ok: true };
+});
+
+// La persona puede borrar su foto de perfil cuando quiera
+exports.borrarFotoPerfil = onCall(async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
+  await db.doc("fotos/" + req.auth.uid).delete();
   return { ok: true };
 });

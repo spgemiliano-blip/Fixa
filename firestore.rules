@@ -184,11 +184,14 @@ service cloud.firestore {
       allow write: if false;
     }
     // Foto de perfil aprobada (cara comparada con la cédula): pública, solo la escribe el servidor
-    match /fotos/{uid}        { allow read: if true; allow write: if false; }
+    // Solo usuarios con sesión iniciada ven las caras (evita que un programa las descargue con sus nombres)
+    match /fotos/{uid}        { allow read: if signed(); allow write: if false; }
+    // Insignia VERIFICADO y nombre de la cédula: públicos; solo los escribe el servidor
+    match /insignias/{uid}    { allow read: if true; allow write: if false; }
     match /fotoIntentos/{uid} { allow read, write: if false; }
-    // Resultado de la verificación con Didit: público para mostrar la insignia, solo lo escribe el servidor
+    // Resultado de la verificación con Didit: privado (cada uno ve el suyo); solo lo escribe el servidor
     match /verificaciones/{uid} {
-      allow read: if true;
+      allow read: if isMe(uid) || isAdmin();
       allow write: if false;
     }
   }
