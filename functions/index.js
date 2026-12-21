@@ -102,7 +102,7 @@ exports.diditWebhook = onRequest({ secrets: [DIDIT_WEBHOOK_SECRET, DIDIT_API_KEY
   }
   if (status === "Approved") {
     const nom = await nombreVerificado(req.body || {}, session_id);
-    await ins.set({ nombre: nom || "", f: admin.firestore.FieldValue.serverTimestamp() });
+    await ins.set({ nombre: nom || "", f: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
     if (nom) {
       await ref.set({ nombre: nom }, { merge: true });
       const of = db.doc("ofertas/" + String(vendor_data));
@@ -906,6 +906,8 @@ exports.fotoPerfil = onCall({ secrets: [DIDIT_API_KEY], timeoutSeconds: 60, memo
   console.log("Foto perfil", uid, fm.ok, fm.score);
   if (!fm.ok) return { ok: false, motivo: "La cara no coincide con la de tu cédula. Usa una foto tuya, actual y bien iluminada." };
   await db.doc("fotos/" + uid).set({ img: "data:image/jpeg;base64," + m[1], f: admin.firestore.FieldValue.serverTimestamp(), score: fm.score || null });
+  // Aviso público (sin la cara) de que tiene foto aprobada: así su perfil aparece también para quien no ha iniciado sesión
+  await db.doc("insignias/" + uid).set({ foto: true }, { merge: true });
   return { ok: true };
 });
 
@@ -913,5 +915,6 @@ exports.fotoPerfil = onCall({ secrets: [DIDIT_API_KEY], timeoutSeconds: 60, memo
 exports.borrarFotoPerfil = onCall(async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
   await db.doc("fotos/" + req.auth.uid).delete();
+  await db.doc("insignias/" + req.auth.uid).set({ foto: false }, { merge: true });
   return { ok: true };
 });
