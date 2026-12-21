@@ -298,7 +298,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
       <div><b style="font-size:13px">Servicios y precio desde</b><div class="svc" id="oSvc" style="margin-top:6px"></div></div>
       <div><b style="font-size:13px">Otras comunas que cubres</b><div class="cov" id="oCov" style="margin-top:6px"></div></div>
       <div><b style="font-size:13px">Fotos de tus trabajos o productos (hasta 4)</b><div class="ph" id="oPh" style="margin:6px 0"></div><input type="file" id="oFile" accept="image/jpeg,image/png,image/webp" multiple style="font-size:14px"></div>
-      <label>Sobre ti<textarea id="oDes" rows="3" maxlength="400" placeholder="Experiencia, herramientas, etc."></textarea></label>
+      <label>Sobre ti<textarea id="oDes" rows="3" maxlength="400" placeholder="Experiencia, herramientas, etc. (sin teléfono ni dirección)"></textarea></label>
       <label>Disponibilidad<input id="oDis" maxlength="80" placeholder="Ej: lunes a sábado, 9 a 18 h"></label>
       <div class="rq" style="font-size:13.5px"><b>Crear tu perfil es gratis</b><span style="color:var(--mut)">Puedes aceptar tus primeros 2 trabajos gratis. Para aceptar más, eliges un plan desde $3.990 al mes. Sin cobros automáticos: tú decides si lo renuevas.</span></div>
       <label class="chk"><input type="checkbox" id="oLeg"><span>Acepto los <button type="button" class="lnk" data-act="legal" style="min-height:0;padding:0;font-size:13px">términos y la política de privacidad</button></span></label>
@@ -315,7 +315,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
       <label>Servicio<select id="qCat" required></select></label>
       <div class="two loc2"><label>Región<select id="qReg" required></select></label><label>Comuna<select id="qCom" required></select></label></div>
       <label>¿Para cuándo?<input id="qWhen" maxlength="60" placeholder="Ej: sábado en la mañana"></label>
-      <label>Detalle<textarea id="qDet" rows="3" maxlength="300" placeholder="Ej: patio de 100 m², pasto alto (no pongas tu dirección)"></textarea></label>
+      <label>Detalle<textarea id="qDet" rows="3" maxlength="300" placeholder="Ej: patio de 100 m², pasto alto (sin dirección ni teléfono)"></textarea></label>
       <label>Presupuesto (opcional)<input id="qPre" type="number" min="0" step="1000" inputmode="numeric" placeholder="$"></label>
       <label class="chk"><input type="checkbox" id="qLeg"><span>Acepto los <button type="button" class="lnk" data-act="legal" style="min-height:0;padding:0;font-size:13px">términos y la política de privacidad</button></span></label>
       <p class="err" id="qErr"></p>
@@ -431,7 +431,7 @@ const GRATIS=2; /* trabajos que se pueden aceptar gratis; después hay que tener
 const PLANES={pro:{n:'Fix Activo',p:3990,per:'mes',dias:30,r:'Para seguir apareciendo y recibir clientes.',b:['Tu perfil sigue visible en las búsquedas de tus comunas','Recibes solicitudes y horas con Fixy sin límite','Insignia FIX en tu perfil']},dst:{n:'Fix Top',p:8990,per:'mes',dias:30,r:'Para salir de los primeros y conseguir más clientes.',b:['Todo lo de Fix Activo','Apareces entre los primeros de tu comuna','Marco de color y etiqueta FIX TOP','Fixy te recomienda primero al tomar hora']}};
 /* pago en línea con Webpay: activo en el sitio de pruebas; en fixaapp.cl se activa cuando Transbank entregue el código de comercio */
 const COBRO=['fixa-qa.netlify.app','localhost'].includes(location.hostname);
-let pagoAviso='',fotosP={},fotoMsg='',fotoCargando=false;
+let pagoAviso='',fotosP={},fotoMsg='',fotoCargando=false,fotoAcepto=false;
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)};
@@ -630,6 +630,7 @@ $('fOffer').onsubmit=async e=>{
   const servicios=CATS.filter(c=>document.querySelector(`#oSvc input[value="${c.k}"]`).checked).map(c=>({cat:c.k,precio:Math.max(0,+document.querySelector(`[data-p="${c.k}"]`).value||0)}));
   if(!servicios.length){err.textContent='Marca al menos un servicio.';return}
   if(!$('oLeg').checked&&!ofs.find(x=>x._id===me)){err.textContent='Acepta los términos para continuar.';return}
+  if([$('oDes').value,$('oDis').value].some(conDatos)){err.textContent=DATOS_MSG;return}
   if(!telOk()){err.textContent='Confirma tu celular: toca "Enviar código por SMS" y escribe el código que te llegue.';drawTelSt('Falta verificar tu número.',true);return}
   if(!db||!me){err.textContent='No se puede publicar desde esta vista.';return}
   const com=$('oCom').value,cob=[...document.querySelectorAll('#oCov input:checked')].map(i=>i.value);
@@ -658,6 +659,7 @@ function openReq(){
 $('fReq').onsubmit=async e=>{
   e.preventDefault();const err=$('qErr');
   if(!$('qLeg').checked){err.textContent='Acepta los términos para continuar.';return}
+  if([$('qDet').value,$('qWhen').value,$('qNom').value].some(conDatos)){err.textContent=DATOS_MSG;return}
   if(!db||!me){err.textContent='No se puede publicar desde esta vista.';return}
   if(!isVer(me)){verAviso='Para publicar un pedido, primero verifica tu identidad con tu carnet.';openVer();return}
   const mineP=pes.filter(p=>p._uid===me).map(({_uid,...p})=>p);
@@ -903,6 +905,10 @@ async function responder(key,accion){
    Se puede tomar en el momento o elegir de la galería si es de las últimas 2 semanas.
    El servidor revisa que sea solo la cara, decente, y la compara con la cédula verificada. */
 const FOTO_DIAS=14;
+/* Teléfonos, RUT, correos y direcciones no van en textos públicos: se comparten por el chat cuando el servicio está aceptado */
+const conDatos=t=>typeof t==='string'&&(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(t)||(t.match(/\+?\d[\d\s.\-()/]{6,}\d/g)||[]).some(m=>m.replace(/\D/g,'').length>=8)
+  ||/\b(calle|pasaje|psje|pje|avenida|avda|av|camino)\.?\s+[a-záéíóúñü.'\s]{1,30}?\s#?\s*\d{1,5}\b|\b(depto|dpto|departamento|block|torre|casa|parcela|lote|n[°º]|nro|n[uú]mero)\.?\s*#?\s*\d{1,5}\b/i.test(t)||/#\s?\d{1,5}\b/.test(t));
+const DATOS_MSG='No escribas teléfonos, correos, RUT ni direcciones aquí: todos pueden verlo. Se comparten por el chat cuando el vecino acepta.';
 function fotoBox(){
   const tiene=okImg(fotosP[me]),trab=!!ofs.find(x=>x._id===me),v=isVer(me);
   const txt=tiene?'Así te ven los demás vecinos. Puedes cambiarla cuando quieras.'
@@ -910,16 +916,20 @@ function fotoBox(){
    :'<b>Recomendada.</b> Los vecinos confían más cuando ven tu cara antes de ir a tu casa.';
   const reglas='Solo tu cara, de frente y con buena luz. Sin lentes de sol, gorro ni filtros. Se compara con la foto de tu cédula.';
   return `<div class="sbox"><div style="display:flex;gap:12px;align-items:center">${tiene?cara(me,72):'<span class="cara" style="width:72px;height:72px;display:grid;place-items:center;background:var(--sf2);font-size:30px">🙂</span>'}<span style="color:var(--mut);font-size:14px">${txt}</span></div>
-  <small style="color:var(--mut)">${reglas}</small>${fotoMsg?`<p class="err" style="margin:0">${esc(fotoMsg)}</p>`:''}
+  <small style="color:var(--mut)">${reglas}</small>
+  ${v&&!fotoCargando?`<label class="chk" style="font-size:13px"><input type="checkbox" id="fotoAc"${fotoAcepto?' checked':''}><span>Acepto que Fixa revise mi foto con inteligencia artificial y la compare con la foto de mi cédula (a través de Didit), solo para confirmar que soy yo. La foto de mi cédula no se guarda y puedo quitar mi foto cuando quiera.</span></label>`:''}${fotoMsg?`<p class="err" style="margin:0">${esc(fotoMsg)}</p>`:''}
   ${v?`<button class="btn${tiene?' alt':''} full" data-act="foto"${fotoCargando?' disabled':''}>${fotoCargando?'Revisando tu foto…':tiene?'Cambiar foto':'📷 Tomar o elegir foto'}</button>`
-   :`<button class="btn alt full" data-act="ver">Primero verifica tu identidad</button>`}</div>`}
-function pedirFoto(){if(!me)return;document.querySelector('.nav [data-tab=vMe]')?.click();if(!isVer(me)){openVer();return}renderSafe();$('fotoIn').click()}
+   :`<button class="btn alt full" data-act="ver">Primero verifica tu identidad</button>`}${tiene&&!fotoCargando?`<button class="lnk" data-act="fotodel">Quitar mi foto${trab?' (tu perfil dejará de aparecer)':''}</button>`:''}</div>`}
+function pedirFoto(){if(!me)return;document.querySelector('.nav [data-tab=vMe]')?.click();if(!isVer(me)){openVer();return}
+  const ac=$('fotoAc');fotoAcepto=!!(ac&&ac.checked);if(!fotoAcepto){fotoMsg=fotoMsg||'Para subir tu foto, marca la casilla de aceptación.';renderSafe();$('fotoAc')?.scrollIntoView({block:'center'});return}renderSafe();$('fotoIn').click()}
+async function quitarFoto(){if(!confirm('¿Quitar tu foto de perfil?'))return;try{await fnc('borrarFotoPerfil')({});fotoMsg=''}catch(x){fotoMsg='No se pudo quitar. Intenta de nuevo.'}renderSafe()}
+$('meFoto').addEventListener('change',e=>{if(e.target.id==='fotoAc'){fotoAcepto=e.target.checked;if(fotoAcepto&&/casilla/.test(fotoMsg)){fotoMsg='';renderSafe()}}});
 $('fotoIn').onchange=async e=>{
   const fl=e.target.files[0];e.target.value='';if(!fl)return;
   const ex=await exifFecha(fl).catch(()=>null),t=ex||fl.lastModified||Date.now(),now=Date.now();
   if(t>now+15*60000||now-t>FOTO_DIAS*864e5){fotoMsg='Esa foto tiene más de 2 semanas. Tómate una ahora o elige una más reciente.';renderSafe();return}
   fotoMsg='';fotoCargando=true;renderSafe();
-  try{const img=await shrinkTo(fl,480,.8);const r=await fnc('fotoPerfil')({img,t});
+  try{const img=await shrinkTo(fl,480,.8);const r=await fnc('fotoPerfil')({img,t,acepto:true});
     fotoMsg=r.data&&r.data.ok?'':((r.data&&r.data.motivo)||'La foto no pasó la revisión. Prueba con otra.')}
   catch(x){const mo=x&&x.details&&x.details.motivo;if(mo==='verificar'){fotoCargando=false;openVer();renderSafe();return}fotoMsg=(x&&x.message)||'No se pudo subir la foto. Intenta de nuevo.'}
   fotoCargando=false;renderSafe()};
@@ -1259,11 +1269,11 @@ function openLegal(){
   <div class="rq" style="margin:8px 0 4px"><b>Tu seguridad en Fixa</b><span style="color:var(--mut);font-size:14px">✓ Solo vecinos con identidad verificada pueden aceptar trabajos (cédula y rostro, con Didit)<br>✓ El celular de cada vecino se confirma con un código por SMS<br>✓ Tu WhatsApp solo se comparte si tú lo autorizas, y tu dirección solo la das por el chat<br>✓ Código de llegada para confirmar que es la persona correcta<br>✓ Solo opina quien completó un servicio en la app<br>✓ Fixa nunca ve ni guarda los datos de tu tarjeta<br>✓ No vendemos tus datos a nadie</span></div>
   <p style="color:var(--mut);font-size:12.5px;margin:6px 0 0">Última actualización: diciembre de 2026.</p>
   <h3>1. Qué es Fixa</h3><ul><li>Fixa es una plataforma chilena que conecta a vecinos que necesitan un servicio para su casa (pasto, autos, piscinas, mascotas y más) con vecinos que lo ofrecen en su comuna.</li><li>Fixa es operada por Santiago Pérez Gutiérrez. Contacto: ${esc(CONTACTO)}.</li><li>Fixa no es empleador de quienes prestan servicios ni parte del acuerdo entre cliente y vecino: cada vecino trabaja por su cuenta y responde por su trabajo.</li><li>Al crear una cuenta aceptas estos términos. Para ofrecer servicios debes ser mayor de 18 años.</li></ul>
-  <h3>2. Para quienes buscan un servicio</h3><ul><li>Buscar, pedir horas y publicar pedidos es <b>gratis</b>.</li><li>Cuando el vecino acepta tu solicitud, quedan en contacto: se abre un chat dentro de la app y, si el vecino lo autoriza, también te comparte su WhatsApp. Por seguridad, el chat y el WhatsApp solo funcionan si <b>los dos</b> tienen su identidad verificada. Ahí acuerdan la dirección, el horario y la forma de pago (efectivo, transferencia u otro).</li><li>El precio y la forma de pago del servicio se acuerdan directamente con el vecino. Te recomendamos pagar cuando el trabajo esté hecho y nunca entregar claves, códigos ni datos bancarios por chat.</li><li>Te avisamos por correo cuando confirman tu hora, y al vecino cuando recibe una solicitud.</li><li>Prefiere vecinos con la insignia ✓ VERIFICADO y revisa sus reseñas y fotos de trabajos.</li></ul>
-  <h3>3. Para quienes ofrecen servicios</h3><ul><li>Crear tu perfil es <b>gratis</b> y puedes <b>aceptar tus primeros 2 trabajos gratis</b>.</li><li>Para aceptar más trabajos y que tu perfil siga apareciendo en las búsquedas, eliges un plan: <b>Fix Activo</b> ($3.990 al mes) o <b>Fix Top</b> ($8.990 al mes, apareces entre los primeros de tu comuna).</li><li><b>Sin cobros automáticos:</b> cada plan dura 30 días y no se renueva solo. Si no renuevas, tu perfil deja de aparecer, pero no se borra.</li><li>Los planes se pagan con Webpay de Transbank o por transferencia. El pago con tarjeta lo procesa Transbank: Fixa nunca ve ni guarda los datos de tu tarjeta.</li><li><b>Verificación obligatoria:</b> para aceptar trabajos u ofrecer ayuda a un pedido, primero debes verificar tu identidad (cédula y selfie, con Didit). Al verificarte, el nombre de tu perfil pasa a ser el de tu cédula (primer nombre e inicial del apellido) y no se puede cambiar.</li><li>Debes publicar información real (nombre, servicios, precios y fotos de tu propio trabajo) y cumplir lo que acuerdes con tus clientes.</li><li>Si un pago no se activa o tienes un problema con tu plan, escríbenos a ${esc(CONTACTO)} y lo revisamos.</li></ul>
+  <h3>2. Para quienes buscan un servicio</h3><ul><li>Buscar, pedir horas y publicar pedidos es <b>gratis</b>. Para pedir un servicio o publicar un pedido debes verificar tu identidad (cédula y selfie, con Didit); mirar y buscar no lo requiere.</li><li>Puedes agregar una foto de perfil (opcional, recomendada): los vecinos confían más cuando ven tu cara.</li><li>No escribas tu dirección, teléfono ni correo en los pedidos públicos: se comparten por el chat cuando el vecino acepta. Si los escribes, se ocultan automáticamente.</li><li>Cuando el vecino acepta tu solicitud, quedan en contacto: se abre un chat dentro de la app y, si el vecino lo autoriza, también te comparte su WhatsApp. Por seguridad, el chat y el WhatsApp solo funcionan si <b>los dos</b> tienen su identidad verificada. Ahí acuerdan la dirección, el horario y la forma de pago (efectivo, transferencia u otro).</li><li>El precio y la forma de pago del servicio se acuerdan directamente con el vecino. Te recomendamos pagar cuando el trabajo esté hecho y nunca entregar claves, códigos ni datos bancarios por chat.</li><li>Te avisamos por correo cuando confirman tu hora, y al vecino cuando recibe una solicitud.</li><li>Prefiere vecinos con la insignia ✓ VERIFICADO y revisa sus reseñas y fotos de trabajos.</li></ul>
+  <h3>3. Para quienes ofrecen servicios</h3><ul><li>Crear tu perfil es <b>gratis</b> y puedes <b>aceptar tus primeros 2 trabajos gratis</b>.</li><li>Para aceptar más trabajos y que tu perfil siga apareciendo en las búsquedas, eliges un plan: <b>Fix Activo</b> ($3.990 al mes) o <b>Fix Top</b> ($8.990 al mes, apareces entre los primeros de tu comuna).</li><li><b>Sin cobros automáticos:</b> cada plan dura 30 días y no se renueva solo. Si no renuevas, tu perfil deja de aparecer, pero no se borra.</li><li>Los planes se pagan con Webpay de Transbank o por transferencia. El pago con tarjeta lo procesa Transbank: Fixa nunca ve ni guarda los datos de tu tarjeta.</li><li><b>Foto de perfil obligatoria:</b> para aparecer en las búsquedas y aceptar trabajos debes subir una foto de tu cara (de las últimas 2 semanas). Fixa la revisa y la compara con tu cédula para confirmar que eres tú.</li><li><b>Verificación obligatoria:</b> para aceptar trabajos u ofrecer ayuda a un pedido, primero debes verificar tu identidad (cédula y selfie, con Didit). Al verificarte, el nombre de tu perfil pasa a ser el de tu cédula (primer nombre e inicial del apellido) y no se puede cambiar.</li><li>Debes publicar información real (nombre, servicios, precios y fotos de tu propio trabajo) y cumplir lo que acuerdes con tus clientes.</li><li>Si un pago no se activa o tienes un problema con tu plan, escríbenos a ${esc(CONTACTO)} y lo revisamos.</li></ul>
   <h3>4. Convivencia y sanciones</h3><ul><li>Está prohibido publicar datos falsos, suplantar a otra persona, acosar, discriminar, intentar estafar o sacar a alguien de la app para engañarlo.</li><li>Puedes reportar o bloquear a cualquier persona. Revisamos cada reporte y podemos advertir, suspender o cerrar cuentas que no respeten estas reglas, sin devolución de planes vigentes en casos de fraude.</li><li>Las reseñas solo se pueden dejar después de un servicio confirmado en la app, para que sean reales.</li></ul>
   <h3>5. Responsabilidad</h3><ul><li>Fixa hace lo posible por mantener una comunidad segura (verificación de identidad, revisión de reportes y de fotos de trabajos), pero no garantiza el resultado de cada servicio. La relación del servicio es entre el cliente y el vecino.</li><li>Si algo sale mal, avísanos: te ayudamos a revisar el caso y tomamos medidas con la cuenta responsable.</li></ul>
-  <h3>Política de privacidad</h3><ul><li><b>Qué datos usamos:</b> nombre, correo, comuna, servicios, precios, fotos de trabajos, horarios, mensajes, reseñas, reportes y, si te verificas, el resultado de tu verificación de identidad. Tu teléfono lo guardamos en privado y solo se comparte con un cliente si tú lo autorizas.</li><li><b>Para qué:</b> mostrar perfiles, conectar vecinos, agendar horas, procesar planes, prevenir fraudes y verificar identidades. No usamos tus datos para nada más ni los vendemos.</li><li><b>Quién ve qué:</b> tu perfil de servicios es público; tu teléfono y dirección solo los ve quien tenga un servicio aceptado contigo. La verificación de identidad la hace Didit (proveedor externo especializado), que ve tu cédula y tu rostro; Fixa solo guarda si quedaste verificado.</li><li><b>Dónde se guardan:</b> en servidores seguros de Google Cloud (Firebase), con conexión cifrada. Los pagos con tarjeta los procesa Transbank. Fixy, nuestro asistente, usa inteligencia artificial de Google para responder; no le escribas datos sensibles.</li><li><b>Cuánto tiempo:</b> mientras tengas tu cuenta. Si la eliminas, borramos tu perfil y tus datos personales; solo guardamos lo que la ley exija (por ejemplo, registros de pagos) y los reportes necesarios para proteger a la comunidad.</li><li><b>Tus derechos:</b> puedes pedir acceso, corrección o eliminación de tus datos y oponerte a su uso (Ley 19.628 y Ley 21.719). Puedes eliminar tu cuenta tú mismo desde Mi cuenta, o escribirnos a ${esc(CONTACTO)}; respondemos dentro de 30 días.</li></ul>
+  <h3>Política de privacidad</h3><ul><li><b>Qué datos usamos:</b> nombre, correo, comuna, servicios, precios, fotos de trabajos, horarios, mensajes, reseñas, reportes, tu foto de perfil si la subes y, si te verificas, el resultado de tu verificación de identidad. Tu teléfono lo guardamos en privado y solo se comparte con un cliente si tú lo autorizas.</li><li><b>Para qué:</b> mostrar perfiles, conectar vecinos, agendar horas, procesar planes, prevenir fraudes y verificar identidades. No usamos tus datos para nada más ni los vendemos.</li><li><b>Quién ve qué:</b> tu perfil de servicios es público; tu teléfono y dirección solo los ve quien tenga un servicio aceptado contigo. La verificación de identidad la hace Didit (proveedor externo especializado), que ve tu cédula y tu rostro; Fixa solo guarda si quedaste verificado y el nombre de tu cédula (primer nombre e inicial del apellido), que se muestra con la insignia. Que alguien no haya pasado la verificación nunca se muestra a otros.</li><li><b>Foto de perfil y datos biométricos:</b> la foto de tu cara es un dato sensible. Solo la usamos con tu consentimiento expreso, para: (1) revisarla con inteligencia artificial de Google (que sea solo tu cara y apropiada) y (2) compararla con la foto de tu cédula mediante Didit, para confirmar que eres tú. No guardamos la foto de tu cédula ni el resultado biométrico, solo tu foto de perfil aprobada, que ven únicamente usuarios con sesión iniciada. Puedes quitarla cuando quieras desde Mi cuenta (si ofreces servicios, tu perfil dejará de aparecer).</li><li><b>Dónde se guardan:</b> en servidores seguros de Google Cloud (Firebase), con conexión cifrada. Los pagos con tarjeta los procesa Transbank. Fixy, nuestro asistente, usa inteligencia artificial de Google para responder; no le escribas datos sensibles.</li><li><b>Cuánto tiempo:</b> mientras tengas tu cuenta. Si la eliminas, borramos tu perfil y tus datos personales; solo guardamos lo que la ley exija (por ejemplo, registros de pagos) y los reportes necesarios para proteger a la comunidad.</li><li><b>Tus derechos:</b> puedes pedir acceso, corrección o eliminación de tus datos y oponerte a su uso (Ley 19.628 y Ley 21.719). Puedes eliminar tu cuenta tú mismo desde Mi cuenta, o escribirnos a ${esc(CONTACTO)}; respondemos dentro de 30 días.</li></ul>
   </div>
   <button class="btn full" style="margin-top:14px" data-act="legalok">${shPrev?'Volver':'Entendido'}</button>`;
   openSh('legal');
@@ -1323,6 +1333,7 @@ document.addEventListener('click',async e=>{
   else if(!me){openLogin();return}
   else if(a==='ver')openVer();
   else if(a==='foto')pedirFoto();
+  else if(a==='fotodel')quitarFoto();
   else if(a==='delacc')openDel();
   else if(a==='ofp')openOfp(b.dataset.uid,b.dataset.id);
   else if(a==='eleg'){const p=pes.find(x=>x._uid===me&&x.id===b.dataset.id);if(p)openSol(b.dataset.u,{cat:p.cat,det:p.detalle,when:p.cuando,ped:p.id})}
@@ -1387,7 +1398,7 @@ render();
   db.collection('pedidos').limit(1000).onSnapshot(s=>{pes=s.docs.flatMap(d=>(d.data().items||[]).filter(p=>p&&typeof p==='object').map(p=>({...p,_uid:d.id})));render()},()=>{});
   db.collection('resenas').limit(1000).onSnapshot(s=>{revRaw=s.docs.map(d=>({id:d.id,r:d.data().r||{}}));recalc();render()},()=>{});
   const lerr=x=>{if(!me)return;$('status').hidden=false;$('status').textContent='No se pudieron cargar tus solicitudes'+(x&&x.code==='permission-denied'?' (permiso denegado: revisa las reglas de Firestore).':'. Recarga la página.')};
-  db.collection('fotos').limit(3000).onSnapshot(s=>{fotosP={};for(const d of s.docs){const v=d.data();if(v&&okImg(v.img))fotosP[d.id]=v.img}render()},()=>{});
+  if(me)db.collection('fotos').limit(3000).onSnapshot(s=>{fotosP={};for(const d of s.docs){const v=d.data();if(v&&okImg(v.img))fotosP[d.id]=v.img}render()},()=>{});
   db.collection('stats').limit(2000).onSnapshot(s=>{stats={};for(const d of s.docs)stats[d.id]=d.data()||{};render()},()=>{});
   const okJ=j=>j&&typeof j==='object'&&j.id&&j.prov;
   if(owner){
@@ -1406,7 +1417,7 @@ render();
     db.doc('miresp/'+me).onSnapshot(d=>{mir=dat(d)||{};join()},lerr);
   }
   db.doc('admin/estado').onSnapshot(d=>{adm=dat(d)||{};render()},()=>{});
-  db.collection('verificaciones').where('verificado','==',true).limit(2000).onSnapshot(s=>{didv={};for(const d of s.docs)didv[d.id]=d.data().nombre||1;render()},()=>{});
+  db.collection('insignias').limit(3000).onSnapshot(s=>{didv={};for(const d of s.docs)didv[d.id]=d.data().nombre||1;render()},()=>{});
   if(me)db.doc('verificaciones/'+me).onSnapshot(d=>{myDid=dat(d);render()},()=>{});
   if(me){const evMine={cli:{},prov:{}};for(const f of ['cli','prov'])db.collection('evidencias').where(f,'==',me).limit(300).onSnapshot(s=>{evMine[f]={};for(const d of s.docs){const v=d.data();if(v&&Array.isArray(v.antes)&&Array.isArray(v.despues))evMine[f][d.id]=v}evs={...evMine.cli,...evMine.prov};if(shOn('trab'))drawTrab()},()=>{});
     db.doc('codigos/'+me).onSnapshot(d=>{myCod=dat(d)||{};if(shOn('trab'))drawTrab()},()=>{})}
