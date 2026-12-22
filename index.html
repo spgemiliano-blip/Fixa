@@ -32,6 +32,8 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{margin:0;line-height:1.12;text-wrap:balance}
 button,select,input,textarea{font:inherit;color:inherit}
+/* iPhone/iPad: con letra menor a 16px Safari hace zoom al escribir y la página queda corrida */
+input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:16px}
 button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -1144,6 +1146,11 @@ function openTrab(k){trKey=k;evForm=null;actMsg='';openSh('trab');drawTrab()}
 /* Código de llegada: el trabajador lo tiene, el cliente lo escribe al encontrarse */
 let codV={},codMsg={};
 const fnc=n=>firebase.app().functions('us-central1').httpsCallable(n);
+/* Al cerrar el teclado en iPhone/iPad, Safari deja la página corrida hacia arriba: se devuelve a su lugar */
+(()=>{const esCampo=e=>e&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName);
+  const volver=()=>setTimeout(()=>{if(!esCampo(document.activeElement)&&(window.scrollY||document.documentElement.scrollTop))window.scrollTo(0,0)},120);
+  document.addEventListener('focusout',volver);
+  if(window.visualViewport){let h=visualViewport.height;visualViewport.addEventListener('resize',()=>{if(visualViewport.height>h+80)volver();h=visualViewport.height})}})();
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 // Desde cuándo se puede pedir el código: 15 minutos antes de la hora acordada (hora local)
 const lleg=j=>!!(j.llegada||(chats[j.key]||{}).llegada);
