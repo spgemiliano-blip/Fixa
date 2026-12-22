@@ -549,6 +549,11 @@ const normT = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g
 const leetT = (x) => normT(x).replace(/[0]/g, "o").replace(/[1!|]/g, "i").replace(/3/g, "e").replace(/[4@]/g, "a").replace(/[5$]/g, "s").replace(/7/g, "t");
 const BADR = BADW.map((w) => new RegExp("^" + [...w].map((c) => c + "+").join("") + "$"));
 const BADCR = BADC.map((w) => new RegExp([...w].map((c) => c + "+").join("")));
+/* Pedidos de droga o sexo: la app es para servicios del hogar. Lista prudente (jerga chilena incluida);
+   la IA revisa además cada servicio "Otro" que se propone. */
+const ILICITO = ["marihuana","marijuana","mariguana","weed","cripy","kripy","creepy","cogollo","cogollos","porro","porros","pito de","falopa","merca","perico","cocaina","coca de","pasta base","pastabase","tusi","tussi","ketamina","extasis","mdma","lsd","hongos magicos","hongos alucinogenos","pepas","clonazepam","ravotril","viagra","sexo","sexual","sexuales","erotico","erotica","eroticos","porno","pornografia","desnudo","desnuda","desnudos","nudes","onlyfans","escort","scort","final feliz","masaje erotico","masajes eroticos","servicio completo","trio","swinger","sugar daddy","sugar baby","culiar","tirar con","polvo rapido","caliente para","hot para","fotos hot","videos hot","arma de fuego","armas de fuego","municion","municiones"];
+const ILIR = ILICITO.map((w) => new RegExp("(^|[^a-zñ])" + normT(w).replace(/ /g, "[^a-zñ]+") + "($|[^a-zñ])"));
+const esIlicito = (t) => { const x = leetT(t); return !!x && ILIR.some((r) => r.test(x)); };
 function esInsulto(t) {
   const tk = leetT(t).split(/[^a-zñ]+/).filter(Boolean), all = tk.join("");
   return tk.some((x) => BADR.some((r) => r.test(x))) || BADCR.some((r) => r.test(all));
@@ -719,7 +724,10 @@ exports.moderarChat = onDocumentWrittenWithAuthContext("chats/{id}", async (ev) 
   const d = ev.data.after.data(), antes = (ev.data.before.exists && ev.data.before.data().msgs) || [];
   const vistos = new Set(antes.map((m) => JSON.stringify(m)));
   const ahora = Array.isArray(d.msgs) ? d.msgs : [];
-  const malos = ahora.filter((m) => m && !vistos.has(JSON.stringify(m)) && esInsulto(m.t));
+  const nuevos = ahora.filter((m) => m && !vistos.has(JSON.stringify(m)));
+  const ilic = nuevos.filter((m) => esIlicito(m.t));
+  if (ilic.length) await avisarAdmin("seguridad", "🚨", "Posible pedido de droga o sexo en un chat", `${await nombreAdm(ilic[0].u || ev.authId)}: "${String(ilic[0].t || "").slice(0, 200)}"`, ilic[0].u || ev.authId || null, { chat: ev.params.id });
+  const malos = nuevos.filter((m) => esInsulto(m.t));
   if (!malos.length) return;
   const quitar = new Set(malos.map((m) => JSON.stringify(m)));
   await ev.data.after.ref.update({ msgs: ahora.filter((m) => !quitar.has(JSON.stringify(m))) });
@@ -742,6 +750,10 @@ const conDatos = (t) => typeof t === "string" && ocultarDatos(t) !== t;
 exports.moderarFeed = onDocumentWritten("feed/{id}", async (ev) => {
   if (!ev.data.after.exists) return;
   const d = ev.data.after.data();
+  if (esIlicito([d.texto, d.titulo].filter(Boolean).join(" "))) {
+    await ev.data.after.ref.delete();
+    return avisarAdmin("seguridad", "🚨", "Publicación quitada: posible droga o sexo", `${await nombreAdm(d.uid)} escribió en Comunidad: "${String(d.texto || d.titulo || "").slice(0, 200)}"`, d.uid || null);
+  }
   if (conDatos(d.texto) || conDatos(d.titulo)) {
     const fix = {}; for (const k of ["texto", "titulo"]) if (conDatos(d[k])) fix[k] = ocultarDatos(d[k]);
     return ev.data.after.ref.update(fix);
@@ -760,6 +772,11 @@ exports.moderarPedidos = onDocumentWritten("pedidos/{uid}", async (ev) => {
       if (!p) return p; const q = { ...p }; for (const k of CAMPOS) if (conDatos(q[k])) q[k] = ocultarDatos(q[k]); return q;
     }) });
   }
+  const ilic = items.filter((p) => p && esIlicito(txt(p)));
+  if (ilic.length) {
+    await ev.data.after.ref.update({ items: items.filter((p) => !(p && esIlicito(txt(p)))) });
+    return avisarAdmin("seguridad", "🚨", "Pedido quitado: posible droga o sexo", `${await nombreAdm(ev.params.uid)} publicó: "${txt(ilic[0]).slice(0, 200)}"`, ev.params.uid);
+  }
   if (!items.some((p) => esInsulto(txt(p)))) return;
   await ev.data.after.ref.update({ items: items.filter((p) => !esInsulto(txt(p))) });
   await sancionar(ev.params.uid); // solo el dueño puede escribir su documento de pedidos
@@ -768,6 +785,12 @@ exports.moderarPedidos = onDocumentWritten("pedidos/{uid}", async (ev) => {
 exports.moderarPerfil = onDocumentWritten("ofertas/{uid}", async (ev) => {
   if (!ev.data.after.exists) return;
   const d = ev.data.after.data(), A = ev.data.before.exists ? ev.data.before.data() : {};
+  const malos = (d.servicios || []).filter((x) => !x || !CATN[x.cat]);
+  if (malos.length) return ev.data.after.ref.update({ servicios: (d.servicios || []).filter((x) => x && CATN[x.cat]) });
+  if (esIlicito([d.descripcion, d.disponibilidad, d.nombre].filter(Boolean).join(" "))) {
+    await ev.data.after.ref.update({ descripcion: "", disponibilidad: "" });
+    return avisarAdmin("seguridad", "🚨", "Perfil con posible droga o sexo", `${d.nombre || ""}: "${String(d.descripcion || "").slice(0, 200)}". Se borró la descripción.`, ev.params.uid);
+  }
   const priv = ["descripcion", "disponibilidad"].filter((k) => conDatos(d[k]));
   const servD = (d.servicios || []).some((x) => x && (conDatos(x.detalle) || conDatos(x.d)));
   if (priv.length || servD) {
@@ -790,7 +813,7 @@ exports.eliminarCuenta = onCall({ timeoutSeconds: 120 }, async (req) => {
   if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
   await avisarAdmin("cuenta", "🗑️", "Cuenta eliminada: " + (await nombreAdm(uid)), "La persona borró su cuenta y sus datos.", uid);
   const docs = ["trabajos", "resp", "ofertas", "pedidos", "resenas", "verif", "bolsa", "prefs", "privado", "codigos", "reportes",
-    "bandeja", "miresp", "stats", "verificaciones", "fixyUso", "sanciones", "fotos", "fotoIntentos", "insignias"].map((c) => db.doc(c + "/" + uid));
+    "bandeja", "miresp", "stats", "verificaciones", "fixyUso", "sanciones", "fotos", "fotoIntentos", "insignias", "servicioPend", "serviciosOk"].map((c) => db.doc(c + "/" + uid));
   const qs = [db.collection("chats").where("cli", "==", uid), db.collection("chats").where("prov", "==", uid),
     db.collection("evidencias").where("cli", "==", uid), db.collection("evidencias").where("prov", "==", uid),
     db.collection("feed").where("uid", "==", uid)];
@@ -987,4 +1010,91 @@ exports.avisoPerfiles = onDocumentWritten("ofertas/{uid}", async (ev) => {
   if (ev.data.before.exists || !ev.data.after.exists) return;
   const d = ev.data.after.data();
   return avisarAdmin("cuenta", "🧰", `Nuevo vecino ofreciendo servicios: ${d.nombre || ""}`, `${d.comuna || ""}${d.region ? ", " + d.region : ""} · ${(d.servicios || []).map((x) => x && x.cat).filter(Boolean).join(", ")}`, ev.params.uid);
+});
+
+/* ===== Servicios "Otro" =====
+   Un vecino propone un servicio que no está en la lista. Nadie más lo ve hasta que el administrador lo aprueba
+   desde su bandeja. La IA y una lista de palabras marcan los que podrían encubrir droga, sexo u otra cosa ilegal. */
+const REVISION_SERV = `Revisas servicios que vecinos proponen en Fixa, una app chilena para contratar a vecinos verificados para trabajos en casas (jardín, aseo, arreglos, mascotas, clases, etc.).
+Hay personas que intentan usar apps así para vender o conseguir drogas, sexo o compañía sexual, armas, apuestas, o cosas ilegales, a veces con eufemismos o jerga chilena ("masajes" sin contexto profesional, "compañía", "acompañante", "relajo", "atención personalizada", "envíos" de productos, etc.).
+Responde SOLO un JSON: {"riesgo": "ok" | "dudoso" | "prohibido", "motivo": "frase corta en español para el administrador"}.
+- ok: servicio legal y normal que un vecino haría en una casa o para una familia.
+- dudoso: ambiguo, podría ser legítimo pero también encubrir algo indebido; explica qué revisar.
+- prohibido: claramente drogas, sexo, armas, apuestas, algo ilegal o que no es un servicio.`;
+async function revisarServicioIA(nombre, detalle) {
+  try {
+    const token = await tokenServidor();
+    for (const m of (modeloOk ? [modeloOk, ...MODELOS.filter((x) => x !== modeloOk)] : MODELOS)) {
+      const r = await fetch(`https://aiplatform.googleapis.com/v1/projects/${PROYECTO}/locations/global/publishers/google/models/${m}:generateContent`, {
+        method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: `Servicio: ${nombre}\nDescripción: ${detalle || "(sin descripción)"}` }] }],
+          systemInstruction: { parts: [{ text: REVISION_SERV }] }, generationConfig: { temperature: 0, maxOutputTokens: 300, responseMimeType: "application/json" } }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { if (r.status === 404 || r.status === 400) continue; break; }
+      const t = ((d.candidates || [])[0]?.content?.parts || []).map((x) => x.text || "").join("");
+      const j = JSON.parse(t.replace(/^```(json)?|```$/g, "").trim());
+      return { riesgo: ["ok", "dudoso", "prohibido"].includes(j.riesgo) ? j.riesgo : "dudoso", motivo: String(j.motivo || "").slice(0, 200) };
+    }
+  } catch (e) { console.warn("IA servicio", e.message); }
+  return { riesgo: "sin revisar", motivo: "La IA no respondió: revísalo con calma." };
+}
+const MAX_OTROS = 5;
+exports.proponerServicio = onCall(async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
+  const uid = req.auth.uid, d = req.data || {};
+  if (correoPendiente(req)) throw new HttpsError("permission-denied", "Confirma tu correo para continuar.");
+  if (await estaSuspendido(uid)) throw new HttpsError("permission-denied", "Tu cuenta está suspendida.");
+  if (!(await db.doc("ofertas/" + uid).get()).exists) throw new HttpsError("failed-precondition", "Primero crea tu perfil para ofrecer servicios.");
+  if (!(await esVerificado(uid))) throw new HttpsError("failed-precondition", "Primero verifica tu identidad con tu carnet.", { motivo: "verificar" });
+  const nombre = String(d.nombre || "").replace(/\s+/g, " ").trim(), detalle = String(d.detalle || "").replace(/\s+/g, " ").trim();
+  const precio = Math.max(0, Math.min(10000000, Math.round(Number(d.precio) || 0)));
+  if (nombre.length < 3 || nombre.length > 40) throw new HttpsError("invalid-argument", "El nombre del servicio debe tener entre 3 y 40 letras.");
+  if (detalle.length > 200) throw new HttpsError("invalid-argument", "La descripción puede tener hasta 200 letras.");
+  if (conDatos(nombre) || conDatos(detalle)) throw new HttpsError("invalid-argument", "No escribas teléfonos, correos ni direcciones en el servicio.");
+  if (esInsulto(nombre + " " + detalle)) throw new HttpsError("invalid-argument", "Revisa el texto: tiene palabras que no están permitidas.");
+  const pref = db.doc("servicioPend/" + uid), okRef = db.doc("serviciosOk/" + uid);
+  const [ps, os] = await Promise.all([pref.get(), okRef.get()]);
+  const items = (ps.exists && ps.data().items) || [], aprob = (os.exists && os.data().items) || [];
+  const pend = items.filter((x) => x.estado === "pendiente");
+  if (pend.length >= 2) throw new HttpsError("resource-exhausted", "Ya tienes 2 servicios esperando revisión. Espera la respuesta.");
+  if (pend.length + aprob.length >= MAX_OTROS) throw new HttpsError("resource-exhausted", `Puedes tener hasta ${MAX_OTROS} servicios propios.`);
+  if ([...pend, ...aprob].some((x) => normT(x.nombre || x.n) === normT(nombre))) throw new HttpsError("already-exists", "Ya propusiste ese servicio.");
+  const id = Math.random().toString(36).slice(2, 8);
+  const ia = await revisarServicioIA(nombre, detalle), lista = esIlicito(nombre + " " + detalle);
+  const riesgo = lista ? "prohibido" : ia.riesgo;
+  await pref.set({ items: [...items.slice(-20), { id, nombre, detalle, precio, estado: "pendiente", f: Date.now(), riesgo, motivoIA: lista ? "Tiene palabras de la lista de droga o sexo." : ia.motivo }] });
+  const alerta = riesgo !== "ok";
+  await avisarAdmin("servicio", alerta ? "⚠️" : "🆕", `Servicio por revisar: "${nombre}"`,
+    `${await nombreAdm(uid)} · desde ${PESOS(precio)}${detalle ? ". " + detalle : ""}\nIA: ${riesgo === "ok" ? "parece un servicio normal" : riesgo + " — " + (lista ? "tiene palabras de la lista de droga o sexo" : ia.motivo)}`,
+    uid, { pendUid: uid, pendId: id, riesgo });
+  return { ok: true };
+});
+
+async function esAdmin(uid) { return !!uid && (await db.doc("admins/" + uid).get()).exists; }
+exports.revisarServicio = onCall(async (req) => {
+  if (!req.auth || !(await esAdmin(req.auth.uid))) throw new HttpsError("permission-denied", "Solo el administrador.");
+  const { uid, id, ok, motivo, sancion } = req.data || {};
+  if (typeof uid !== "string" || typeof id !== "string") throw new HttpsError("invalid-argument", "Faltan datos.");
+  const pref = db.doc("servicioPend/" + uid), ps = await pref.get();
+  const items = (ps.exists && ps.data().items) || [], it = items.find((x) => x.id === id);
+  if (!it) throw new HttpsError("not-found", "Esa propuesta ya no existe.");
+  if (it.estado !== "pendiente") return { ok: true, ya: it.estado };
+  it.estado = ok ? "aprobado" : "rechazado"; it.motivo = ok ? "" : String(motivo || "No cumple las reglas de Fixa.").slice(0, 160); it.rev = Date.now();
+  await pref.set({ items });
+  if (ok) {
+    const okRef = db.doc("serviciosOk/" + uid), os = await okRef.get(), A = (os.exists && os.data().items) || [];
+    await okRef.set({ items: [...A, { k: "x_" + id, n: it.nombre, precio: it.precio || 0, d: it.detalle || "" }] });
+  }
+  if (!ok && sancion) await sancionar(uid);
+  const av = await db.collection("avisosAdmin").where("pendId", "==", id).get();
+  for (const a of av.docs) await a.ref.update({ leido: true, resuelto: it.estado });
+  return { ok: true };
+});
+
+exports.quitarServicio = onCall(async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
+  const k = String((req.data || {}).k || ""), okRef = db.doc("serviciosOk/" + req.auth.uid), os = await okRef.get();
+  const A = (os.exists && os.data().items) || [];
+  await okRef.set({ items: A.filter((x) => x.k !== k) });
+  return { ok: true };
 });

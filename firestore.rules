@@ -178,6 +178,9 @@ service cloud.firestore {
     match /bolsa/{uid}    { allow read, write: if isMe(uid) || isAdmin(); }
     match /reportes/{uid} { allow read, write: if isMe(uid) || isAdmin(); }
 
+    // Servicios "Otro": la propuesta solo la ven su autor y el administrador; los aprobados son públicos. Solo los escribe el servidor
+    match /servicioPend/{uid} { allow read: if isMe(uid) || isAdmin(); allow write: if false; }
+    match /serviciosOk/{uid}  { allow read: if true; allow write: if false; }
     // Bandeja del administrador: solo la lee el administrador; él solo puede marcar avisos como leídos o borrarlos
     match /avisosAdmin/{id} {
       allow read, delete: if isAdmin();
