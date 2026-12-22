@@ -366,6 +366,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script>
 {
 /* ===== Firebase: proyecto Fixa ===== */
@@ -373,6 +374,10 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 const FX_QA=location.hostname==='fixa-qa.netlify.app';
 const firebaseConfig=FX_QA?{apiKey:"AIzaSyAvF74b1SFmDPd0xGWEtB8wRqgg7raU_Tg",authDomain:"fixa-813d7.firebaseapp.com",projectId:"fixa-813d7",storageBucket:"fixa-813d7.firebasestorage.app",messagingSenderId:"763194485449",appId:"1:763194485449:web:1a9fd2c72d49f2a40f7b18"}:{apiKey:"AIzaSyDschlveGtzg4u0hx7nQQWRpqWdmmMxGxQ",authDomain:"fixa-42cbb.firebaseapp.com",projectId:"fixa-42cbb",storageBucket:"fixa-42cbb.firebasestorage.app",messagingSenderId:"24868083084",appId:"1:24868083084:web:655c38beb19d22d31832a9",measurementId:"G-MRYPHS6P1F"};
 firebase.initializeApp(firebaseConfig);
+/* App Check (reCAPTCHA Enterprise, invisible): demuestra que las llamadas vienen de fixaapp.cl y no de un programa.
+   Solo en el sitio oficial; el sitio de pruebas usa otro proyecto. */
+try{if(/(^|\.)fixaapp\.cl$/.test(location.hostname)&&firebase.appCheck)
+  firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider('6Lci4k0uAAAAAL9A7I5b9qyQr7-BCGB_mWKXc0d9'),true)}catch(e){console.warn('App Check',e)}
 const fa=firebase.auth(),fs=firebase.firestore();
 fs.settings({ignoreUndefinedProperties:true});
 const wrapSnap=d=>({id:d.id,exists:d.exists,data:()=>d.exists?d.data():undefined,metadata:d.metadata});
