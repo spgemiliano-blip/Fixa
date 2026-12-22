@@ -296,6 +296,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
         <div id="oCodRow" class="rowb" style="margin-top:6px" hidden><input id="oCod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Código de 6 números" style="flex:1"><button type="button" class="btn" id="oCodOk" style="font-size:14px">Verificar</button></div></div>
       <div class="two loc2"><label>Región<select id="oReg" required></select></label><label>Comuna<select id="oCom" required></select></label></div>
       <div><b style="font-size:13px">Servicios y precio desde</b><div class="svc" id="oSvc" style="margin-top:6px"></div></div>
+      <div id="oOtro"></div>
       <div><b style="font-size:13px">Otras comunas que cubres</b><div class="cov" id="oCov" style="margin-top:6px"></div></div>
       <div><b style="font-size:13px">Fotos de tus trabajos o productos (hasta 4)</b><div class="ph" id="oPh" style="margin:6px 0"></div><input type="file" id="oFile" accept="image/jpeg,image/png,image/webp" multiple style="font-size:14px"></div>
       <label>Sobre ti<textarea id="oDes" rows="3" maxlength="400" placeholder="Experiencia, herramientas, etc. (sin teléfono ni dirección)"></textarea></label>
@@ -409,6 +410,13 @@ const CATS=[
 {k:'pintura',n:'Pintura',s:'Pintura',c:'#c2407a',b:'#f9dde9',i:`<rect x="4" y="4" width="14" height="6" rx="2" ${S}/><path d="M18 7h2v5h-8v3M11 15h2v6h-2z" ${S}/>`},
 {k:'fletes',n:'Fletes y mudanzas',s:'Fletes',c:'#1e7a72',b:'#d5efec',i:`<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z" ${S}/><circle cx="7" cy="18" r="1.6" ${S}/><circle cx="17" cy="18" r="1.6" ${S}/>`}];
 const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
+/* Servicios "Otro": los propone un vecino, los aprueba el administrador y recién ahí se muestran */
+const OTRO_I=`<circle cx="6" cy="12" r="1.8" ${S}/><circle cx="12" cy="12" r="1.8" ${S}/><circle cx="18" cy="12" r="1.8" ${S}/>`;
+CAT.otro={k:'otro',n:'Otros servicios',s:'Otros',c:'#5b6770',b:'#e6e9eb',i:OTRO_I};
+let svcOk={},ofsRaw=[],miPend=[];
+const esOtro=k=>/^x_/.test(k||'');
+function mergeOfs(){ofs=ofsRaw.map(o=>{const x=svcOk[o._id];return x&&x.length?{...o,servicios:[...(o.servicios||[]).filter(s=>!esOtro(s.cat)),...x.map(i=>({cat:i.k,precio:+i.precio||0}))]}:o})}
+function regOtros(){for(const L of Object.values(svcOk))for(const i of L)CAT[i.k]={k:i.k,n:i.n,s:i.n,c:'#5b6770',b:'#e6e9eb',i:OTRO_I,d:i.d||''}}
 const ico=c=>`<svg viewBox="0 0 24 24" aria-hidden="true" style="stroke:${c.c}">${c.i}</svg>`;
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const $=id=>document.getElementById(id);
@@ -482,9 +490,9 @@ $('cats').onclick=e=>{const b=e.target.closest('.cat');if(!b)return;f.cat=f.cat=
 function render(){
   const where=f.com||f.reg||'Todo Chile';
   document.querySelectorAll('.locTxt').forEach(s=>s.textContent=where);
-  $('cats').innerHTML=CATS.map(c=>`<button class="cat" data-k="${c.k}" aria-pressed="${f.cat===c.k}"><span class="ic" style="${f.cat===c.k?'':'background:'+c.b}">${ico(c)}</span>${esc(c.s)}</button>`).join('');
+  $('cats').innerHTML=[...CATS,...(ofs.some(o=>visible(o)&&(o.servicios||[]).some(s=>esOtro(s.cat)))||f.cat==='otro'?[CAT.otro]:[])].map(c=>`<button class="cat" data-k="${c.k}" aria-pressed="${f.cat===c.k}"><span class="ic" style="${f.cat===c.k?'':'background:'+c.b}">${ico(c)}</span>${esc(c.s)}</button>`).join('');
   const q=norm(f.q.trim());
-  const r=ofs.filter(o=>!blk.includes(o._id)&&(o._id===me||visible(o))&&(!f.reg||o.region===f.reg)&&(!f.com||o.comuna===f.com||(o.cobertura||[]).includes(f.com))&&(!f.cat||(o.servicios||[]).some(s=>s.cat===f.cat))&&(!q||norm([o.nombre,o.descripcion,o.comuna,o.region,...(o.cobertura||[]),...(o.servicios||[]).map(s=>CAT[s.cat]?.n)].join(' ')).includes(q)))
+  const r=ofs.filter(o=>!blk.includes(o._id)&&(o._id===me||visible(o))&&(!f.reg||o.region===f.reg)&&(!f.com||o.comuna===f.com||(o.cobertura||[]).includes(f.com))&&(!f.cat||(o.servicios||[]).some(s=>s.cat===f.cat||(f.cat==='otro'&&esOtro(s.cat))))&&(!q||norm([o.nombre,o.descripcion,o.comuna,o.region,...(o.cobertura||[]),...(o.servicios||[]).map(s=>CAT[s.cat]?.n)].join(' ')).includes(q)))
    .sort((a,b)=>(!!a.ejemplo-!!b.ejemplo)||(isOn(b,'dst')-isOn(a,'dst'))||(isOn(b,'pro')-isOn(a,'pro'))||(isVer(b._id)-isVer(a._id))||((f.com&&b.comuna===f.com)-(f.com&&a.comuna===f.com))||((avg(b._id)?.a||0)-(avg(a._id)?.a||0))||String(b.actualizado||'').localeCompare(String(a.actualizado||'')));
   $('hTitle').textContent=f.cat?CAT[f.cat].n:'Cerca de ti';$('hCount').textContent=r.length+(r.length===1?' vecino':' vecinos');
   $('list').innerHTML=r.length?r.map(pcard).join(''):`<div class="empty"><b>Aún no hay prestadores disponibles</b>Todavía no hay personas que ofrezcan este servicio en ${esc(where)}. Intenta con otra comuna u ofrece tus servicios.<br><br><button class="btn" data-act="offer">Ofrecer mis servicios</button></div>`;
@@ -595,6 +603,7 @@ function openOffer(){
   if(!me){openLogin('Inicia sesión para crear tu perfil.');return}
   $('oErr').textContent='';
   const vn=typeof didv[me]==='string'?didv[me]:'';$('oNom').value=vn||o.nombre||'';$('oNom').readOnly=!!vn;$('oNomNota').textContent=vn?'Tu nombre viene de tu cédula verificada y no se puede cambiar.':'Usa tu nombre real. Cuando verifiques tu identidad, se reemplaza por el de tu cédula.';$('oTel').value=(myPriv||{}).telefono||'';$('oReg').value=o.region||f.reg||'';fillO(o.comuna||f.com,o.cobertura);
+  drawOtro();
   for(const c of CATS){const s=(o.servicios||[]).find(x=>x.cat===c.k);document.querySelector(`#oSvc input[value="${c.k}"]`).checked=!!s||(!o.nombre&&f.cat===c.k);document.querySelector(`[data-p="${c.k}"]`).value=s&&s.precio?s.precio:''}
   $('oDes').value=o.descripcion||'';$('oDis').value=o.disponibilidad||'';fotos=(o.fotos||[]).filter(okImg).slice(0,4);drawPh();
   $('oDel').hidden=!o.nombre;$('oTitle').textContent=o.nombre?'Edita tu perfil':'Ofrece tus servicios';$('oOk').textContent=o.nombre?'Guardar cambios':'Publicar perfil';
@@ -629,7 +638,7 @@ $('oCodOk').onclick=async()=>{const c=$('oCod').value.replace(/\D/g,'');if(c.len
 $('fOffer').onsubmit=async e=>{
   e.preventDefault();const err=$('oErr');
   const servicios=CATS.filter(c=>document.querySelector(`#oSvc input[value="${c.k}"]`).checked).map(c=>({cat:c.k,precio:Math.max(0,+document.querySelector(`[data-p="${c.k}"]`).value||0)}));
-  if(!servicios.length){err.textContent='Marca al menos un servicio.';return}
+  if(!servicios.length&&!(svcOk[me]||[]).length){err.textContent='Marca al menos un servicio.';return}
   if(!$('oLeg').checked&&!ofs.find(x=>x._id===me)){err.textContent='Acepta los términos para continuar.';return}
   if([$('oDes').value,$('oDis').value].some(conDatos)){err.textContent=DATOS_MSG;return}
   if(!telOk()){err.textContent='Confirma tu celular: toca "Enviar código por SMS" y escribe el código que te llegue.';drawTelSt('Falta verificar tu número.',true);return}
@@ -906,6 +915,23 @@ async function responder(key,accion){
    Se puede tomar en el momento o elegir de la galería si es de las últimas 2 semanas.
    El servidor revisa que sea solo la cara, decente, y la compara con la cédula verificada. */
 const FOTO_DIAS=14;
+function drawOtro(){
+  const el=$('oOtro');if(!el)return;const tiene=!!ofsRaw.find(x=>x._id===me),ap=svcOk[me]||[],P=miPend.filter(x=>x.estado!=='aprobado').slice(-4).reverse();
+  el.innerHTML=`<div class="rq" style="font-size:14px;display:grid;gap:8px"><b>¿Ofreces otro servicio que no está en la lista?</b>
+  ${ap.map(i=>`<div class="res"><span>✓ <b>${esc(i.n)}</b>${+i.precio>0?' · desde '+esc(clp(+i.precio)):''}</span><button type="button" class="lnk" data-act="otroq" data-k="${esc(i.k)}">Quitar</button></div>`).join('')}
+  ${P.map(i=>`<div style="font-size:13.5px">${i.estado==='pendiente'?'⏳':'✗'} <b>${esc(i.nombre)}</b> · ${i.estado==='pendiente'?'En revisión. Solo tú y Fixa lo ven hasta que se apruebe.':'No aprobado'+(i.motivo?': '+esc(i.motivo):'')}</div>`).join('')}
+  ${!tiene?'<small style="color:var(--mut)">Primero guarda tu perfil; después puedes proponer otros servicios.</small>':
+   `<div class="two"><input id="otN" maxlength="40" placeholder="Ej: Clases de guitarra"><input id="otP" type="number" min="0" step="1000" inputmode="numeric" placeholder="$ desde"></div>
+   <input id="otD" maxlength="200" placeholder="Cuéntalo en una frase (sin teléfono ni dirección)">
+   <small style="color:var(--mut)">Fixa revisa cada servicio antes de mostrarlo. No se aceptan servicios sexuales, drogas, armas ni nada ilegal: proponerlos puede terminar en la suspensión de tu cuenta.</small>
+   <p class="err" id="otE" style="margin:0"></p><button type="button" class="btn alt full" data-act="otroe">Enviar a revisión</button>`}</div>`}
+async function enviarOtro(b){
+  const n=$('otN').value.trim(),p=+$('otP').value||0,d=$('otD').value.trim(),e=$('otE');e.textContent='';
+  if(n.length<3){e.textContent='Escribe el nombre del servicio.';return}
+  if(conDatos(n)||conDatos(d)){e.textContent='No escribas teléfonos, correos ni direcciones.';return}
+  b.disabled=true;b.textContent='Enviando…';
+  try{await fnc('proponerServicio')({nombre:n,precio:p,detalle:d});$('otN').value='';$('otP').value='';$('otD').value='';drawOtro()}
+  catch(x){if(x&&x.details&&x.details.motivo==='verificar'){openVer();return}e.textContent=(x&&x.message)||'No se pudo enviar. Intenta de nuevo.';b.disabled=false;b.textContent='Enviar a revisión'}}
 /* Teléfonos, RUT, correos y direcciones no van en textos públicos: se comparten por el chat cuando el servicio está aceptado */
 const conDatos=t=>typeof t==='string'&&(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(t)||(t.match(/\+?\d[\d\s.\-()/]{6,}\d/g)||[]).some(m=>m.replace(/\D/g,'').length>=8)
   ||/\b(calle|pasaje|psje|pje|avenida|avda|av|camino)\.?\s+[a-záéíóúñü.'\s]{1,30}?\s#?\s*\d{1,5}\b|\b(depto|dpto|departamento|block|torre|casa|parcela|lote|n[°º]|nro|n[uú]mero)\.?\s*#?\s*\d{1,5}\b/i.test(t)||/#\s?\d{1,5}\b/.test(t));
@@ -983,13 +1009,13 @@ function renderSafe(){
 const tms=f=>!f?0:typeof f.toMillis==='function'?f.toMillis():f.__ts||(typeof f==='string'?Date.parse(f):0)||0;
 const fechaHora=ms=>ms?new Date(ms).toLocaleString('es-CL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
 const pesos=n=>'$'+Math.round(n||0).toLocaleString('es-CL');
-const AVT={'':'Todo',pago:'💰 Pagos',queja:'💬 Quejas y reportes',seguridad:'🛡️ Seguridad',cuenta:'👤 Cuentas'};
+const AVT={'':'Todo',servicio:'🆕 Servicios',pago:'💰 Pagos',queja:'💬 Quejas y reportes',seguridad:'🛡️ Seguridad',cuenta:'👤 Cuentas'};
 function bandejaAdm(){
   const nl=avisos.filter(a=>!a.leido).length,L=avisos.filter(a=>!avFil||a.tipo===avFil);
   return `<div class="sbox"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📥 Tu bandeja${nl?` <span style="background:#b3261e;color:#fff;border-radius:99px;padding:1px 8px;font-size:12px">${nl} nuevos</span>`:''}</b>${nl?`<button class="lnk" data-act="avtodo">Marcar todo leído</button>`:''}</div>
   <small style="color:var(--mut)">Pagos, quejas, reportes y avisos de seguridad. Solo tú la ves.</small>
   <div style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(AVT).map(([k,n])=>`<button class="chip${avFil===k?' on':''}" data-act="avfil" data-k="${k}" style="font-size:12.5px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:${avFil===k?'var(--ink,#1B4D3A)':'transparent'};color:${avFil===k?'#fff':'inherit'}">${n}${k&&avisos.some(a=>a.tipo===k&&!a.leido)?' •':''}</button>`).join('')}</div>
-  ${L.length?L.slice(0,avN).map(a=>`<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px;display:grid;gap:2px;${a.leido?'opacity:.62':''}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(a.ico||'•')} ${esc(a.titulo||'')}</b>${a.leido?'':`<button class="lnk" data-act="avleer" data-id="${esc(a._id)}" style="white-space:nowrap">Leído</button>`}</div>${a.detalle?`<span>${esc(a.detalle)}</span>`:''}<small style="color:var(--mut)">${esc(fechaHora(tms(a.f)))}</small></div>`).join('')
+  ${L.length?L.slice(0,avN).map(a=>`<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px;display:grid;gap:2px;${a.leido?'opacity:.62':''}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(a.ico||'•')} ${esc(a.titulo||'')}</b>${a.leido?'':`<button class="lnk" data-act="avleer" data-id="${esc(a._id)}" style="white-space:nowrap">Leído</button>`}</div>${a.detalle?`<span style="white-space:pre-line">${esc(a.detalle)}</span>`:''}${a.tipo==='servicio'&&a.pendId&&!a.resuelto?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0"><button class="btn" style="padding:8px 12px;font-size:13px" data-act="svok" data-u="${esc(a.pendUid)}" data-id="${esc(a.pendId)}">✓ Aprobar</button><button class="btn alt" style="padding:8px 12px;font-size:13px" data-act="svno" data-u="${esc(a.pendUid)}" data-id="${esc(a.pendId)}">Rechazar</button><button class="btn alt" style="padding:8px 12px;font-size:13px;color:#b3261e" data-act="svban" data-u="${esc(a.pendUid)}" data-id="${esc(a.pendId)}">Rechazar y sancionar</button></div>`:a.resuelto?`<small style="font-weight:700;color:${a.resuelto==='aprobado'?'#0a6b43':'#b3261e'}">${a.resuelto==='aprobado'?'✓ Aprobado: ya se muestra en su perfil':'✗ Rechazado'}</small>`:''}<small style="color:var(--mut)">${esc(fechaHora(tms(a.f)))}</small></div>`).join('')
    +(L.length>avN?`<button class="lnk" data-act="avmas">Ver más (${L.length-avN})</button>`:''):'<span style="color:var(--mut);font-size:14px">No hay avisos todavía.</span>'}</div>`}
 function pagosAdmBox(){
   const now=new Date(),ini=new Date(now.getFullYear(),now.getMonth(),1).getTime(),iniAnt=new Date(now.getFullYear(),now.getMonth()-1,1).getTime();
@@ -1370,6 +1396,12 @@ document.addEventListener('click',async e=>{
   else if(a==='avleer'&&owner&&db)db.doc('avisosAdmin/'+b.dataset.id).update({leido:true}).catch(()=>{});
   else if(a==='avtodo'&&owner&&db)avisos.filter(x=>!x.leido).forEach(x=>db.doc('avisosAdmin/'+x._id).update({leido:true}).catch(()=>{}));
   else if(a==='queja')openRep('app','fixa','La app Fixa');
+  else if(a==='otroe')enviarOtro(b);
+  else if(a==='otroq'){if(confirm('¿Quitar este servicio de tu perfil?'))fnc('quitarServicio')({k:b.dataset.k}).catch(()=>{})}
+  else if((a==='svok'||a==='svno'||a==='svban')&&owner){const ok=a==='svok';let motivo='';
+    if(!ok){motivo=prompt('¿Por qué no se aprueba? (lo verá la persona)','No cumple las reglas de Fixa.');if(motivo===null)return}
+    if(a==='svban'&&!confirm('Esto rechaza el servicio y suma una falta a la persona (suspensión de 7 días). ¿Seguir?'))return;
+    b.disabled=true;fnc('revisarServicio')({uid:b.dataset.u,id:b.dataset.id,ok,motivo,sancion:a==='svban'}).catch(x=>alert((x&&x.message)||'No se pudo.'))}
   else if(a==='fotodel')quitarFoto();
   else if(a==='delacc')openDel();
   else if(a==='ofp')openOfp(b.dataset.uid,b.dataset.id);
@@ -1431,7 +1463,8 @@ render();
   setInterval(()=>{if(me&&!document.hidden)render()},60000);
   render();
   const t=setTimeout(()=>{$('status').textContent='No se pudo conectar todavía; los datos pueden estar desactualizados.'},10000);
-  db.collection('ofertas').limit(1000).onSnapshot(s=>{ofs=s.docs.map(d=>({...d.data(),_id:d.id}));if(!s.metadata.fromCache){clearTimeout(t);$('status').hidden=true}render();maybeWelcome()},()=>{clearTimeout(t);$('status').hidden=false;$('status').textContent='No se pudieron cargar los servicios en este momento.'});
+  db.collection('serviciosOk').limit(2000).onSnapshot(s=>{svcOk={};for(const d of s.docs)svcOk[d.id]=(d.data().items||[]).filter(i=>i&&esOtro(i.k)&&i.n);regOtros();mergeOfs();render()},()=>{});
+  db.collection('ofertas').limit(1000).onSnapshot(s=>{ofsRaw=s.docs.map(d=>({...d.data(),_id:d.id}));mergeOfs();if(!s.metadata.fromCache){clearTimeout(t);$('status').hidden=true}render();maybeWelcome()},()=>{clearTimeout(t);$('status').hidden=false;$('status').textContent='No se pudieron cargar los servicios en este momento.'});
   db.collection('pedidos').limit(1000).onSnapshot(s=>{pes=s.docs.flatMap(d=>(d.data().items||[]).filter(p=>p&&typeof p==='object').map(p=>({...p,_uid:d.id})));render()},()=>{});
   db.collection('resenas').limit(1000).onSnapshot(s=>{revRaw=s.docs.map(d=>({id:d.id,r:d.data().r||{}}));recalc();render()},()=>{});
   const lerr=x=>{if(!me)return;$('status').hidden=false;$('status').textContent='No se pudieron cargar tus solicitudes'+(x&&x.code==='permission-denied'?' (permiso denegado: revisa las reglas de Firestore).':'. Recarga la página.')};
@@ -1469,6 +1502,7 @@ render();
   if(me){db.doc('prefs/'+me).onSnapshot(d=>{blk=(dat(d)||{}).blk||[];render()},()=>{});
     db.doc('privado/'+me).onSnapshot(d=>{myPriv=dat(d);render()},()=>{});
     for(const f of ['cli','prov'])db.collection('chats').where(f,'==',me).onSnapshot(s=>{for(const k in chats)if(chats[k][f]===me)delete chats[k];for(const d of s.docs)chats[d.id]=d.data();render()},()=>{})}
+  if(me)db.doc('servicioPend/'+me).onSnapshot(s=>{miPend=(s.exists&&s.data().items)||[];if($('oOtro'))drawOtro()},()=>{});
   if(owner){db.collection('reportes').limit(500).onSnapshot(s=>{reps=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{});
     db.collection('avisosAdmin').orderBy('f','desc').limit(300).onSnapshot(s=>{avisos=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{});
     db.collection('pagos').limit(2000).onSnapshot(s=>{pagosAdm=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{})}
