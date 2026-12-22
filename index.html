@@ -1546,6 +1546,7 @@ render();
     pagoAviso={ok:'¡Pago aprobado! Tu plan ya está activo.',anulado:'Anulaste el pago. No se hizo ningún cobro.',rechazado:'El pago fue rechazado y no se hizo ningún cobro. Puedes intentar con otra tarjeta.',error:'No pudimos confirmar el pago. Si ves un cargo en tu tarjeta, escríbenos a '+CONTACTO+'.'}[pg]||'';
     const tb=document.querySelector('.nav [data-tab=vMe]');if(tb)tb.click();
     if(me&&pagoAviso){const t0=Date.now(),iv=setInterval(()=>{if(ofs.find(x=>x._id===me)){clearInterval(iv);openSh('plan');drawPlan()}else if(Date.now()-t0>15000)clearInterval(iv)},400)}}}
+  {const q=new URLSearchParams(location.search);if(q.has('privacidad')||q.has('terminos')){try{openLegal()}catch(e){}}}
   if(new URLSearchParams(location.search).has('verificacion')){volvioVer=true;history.replaceState(null,'',location.pathname);const tb=document.querySelector('.nav [data-tab=vMe]');if(tb)tb.click();setTimeout(()=>{volvioVer=false;render()},45000)}
   db.collection('feed').limit(800).onSnapshot(s=>{feed=s.docs.map(d=>({...d.data(),_id:d.id}));renderFeed()},()=>{});
   if(me)db.doc('sanciones/'+me).onSnapshot(d=>{myBan=dat(d);render()},()=>{});
