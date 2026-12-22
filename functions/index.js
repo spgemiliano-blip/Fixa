@@ -788,6 +788,7 @@ exports.moderarPerfil = onDocumentWritten("ofertas/{uid}", async (ev) => {
 exports.eliminarCuenta = onCall({ timeoutSeconds: 120 }, async (req) => {
   const uid = req.auth && req.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
+  await avisarAdmin("cuenta", "🗑️", "Cuenta eliminada: " + (await nombreAdm(uid)), "La persona borró su cuenta y sus datos.", uid);
   const docs = ["trabajos", "resp", "ofertas", "pedidos", "resenas", "verif", "bolsa", "prefs", "privado", "codigos", "reportes",
     "bandeja", "miresp", "stats", "verificaciones", "fixyUso", "sanciones", "fotos", "fotoIntentos", "insignias"].map((c) => db.doc(c + "/" + uid));
   const qs = [db.collection("chats").where("cli", "==", uid), db.collection("chats").where("prov", "==", uid),
@@ -917,4 +918,73 @@ exports.borrarFotoPerfil = onCall(async (req) => {
   await db.doc("fotos/" + req.auth.uid).delete();
   await db.doc("insignias/" + req.auth.uid).set({ foto: false }, { merge: true });
   return { ok: true };
+});
+
+/* ===== Bandeja del administrador =====
+   Avisos importantes que solo ve el administrador: pagos, quejas y reportes, seguridad y cuentas.
+   Los escribe solo el servidor en avisosAdmin/{id}. */
+async function nombreAdm(uid) {
+  if (!uid) return "Alguien";
+  try {
+    for (const c of ["ofertas", "insignias"]) { const d = await db.doc(c + "/" + uid).get(); if (d.exists && d.data().nombre) return String(d.data().nombre); }
+    const u = await admin.auth().getUser(uid); return u.displayName || u.email || "Alguien";
+  } catch (e) { return "Alguien"; }
+}
+async function avisarAdmin(tipo, ico, titulo, detalle, uid, extra) {
+  try {
+    await db.collection("avisosAdmin").add({ tipo, ico, titulo: String(titulo).slice(0, 160), detalle: String(detalle || "").slice(0, 600),
+      uid: uid || null, ...(extra || {}), leido: false, f: admin.firestore.FieldValue.serverTimestamp() });
+  } catch (e) { console.error("Aviso admin", e.message); }
+}
+const PESOS = (n) => "$" + Number(n || 0).toLocaleString("es-CL");
+
+exports.avisoPagos = onDocumentWritten("pagos/{orden}", async (ev) => {
+  if (!ev.data.after.exists) return;
+  const a = ev.data.after.data(), b = ev.data.before.exists ? ev.data.before.data() : {};
+  const plan = (PLANES[a.plan] || {}).nombre || a.plan || "plan";
+  const quien = await nombreAdm(a.uid);
+  if (a.estado === "pagado" && b.estado !== "pagado")
+    return avisarAdmin("pago", "💰", `Entró ${PESOS(a.monto)}: ${plan}`, `${quien} pagó con Webpay${a.tipoPago ? " (" + a.tipoPago + ")" : ""}. Plan activo hasta ${a.hasta || "—"}.`, a.uid, { monto: a.monto, orden: ev.params.orden });
+  if (a.estado === "rechazado" && b.estado !== "rechazado")
+    return avisarAdmin("pago", "❌", `Pago rechazado: ${plan}`, `A ${quien} le rechazaron el pago de ${PESOS(a.monto)}.`, a.uid, { orden: ev.params.orden });
+  if ((a.reembolsado || 0) > (b.reembolsado || 0))
+    return avisarAdmin("pago", "↩️", `Salió ${PESOS((a.reembolsado || 0) - (b.reembolsado || 0))}: reembolso`, `Reembolso a ${quien} (${plan}).`, a.uid, { monto: -((a.reembolsado || 0) - (b.reembolsado || 0)), orden: ev.params.orden });
+});
+
+exports.avisoReportes = onDocumentWritten("reportes/{uid}", async (ev) => {
+  if (!ev.data.after.exists) return;
+  const A = (ev.data.after.data().items || []), B = ev.data.before.exists ? (ev.data.before.data().items || []) : [];
+  if (A.length <= B.length && JSON.stringify(A.slice(-1)) === JSON.stringify(B.slice(-1))) return;
+  const x = A[A.length - 1]; if (!x) return;
+  const quien = await nombreAdm(ev.params.uid);
+  if (x.tipo === "app") return avisarAdmin("queja", "💬", `${x.m || "Mensaje"} de ${quien}`, x.t || "(sin detalle)", ev.params.uid);
+  return avisarAdmin("queja", "🚩", `Reporte: ${x.m || "Otro"} (${x.tipo || "perfil"})`, `${quien} reportó a ${x.nom || "alguien"}. ${x.t || ""}`, ev.params.uid, { sobre: x.id || null });
+});
+
+exports.avisoVerificaciones = onDocumentWritten("verificaciones/{uid}", async (ev) => {
+  if (!ev.data.after.exists) return;
+  const a = ev.data.after.data(), b = ev.data.before.exists ? ev.data.before.data() : {};
+  if (a.verificado === true && b.verificado !== true) return avisarAdmin("seguridad", "✅", `Nuevo verificado: ${a.nombre || await nombreAdm(ev.params.uid)}`, "Pasó la verificación con su cédula en Didit.", ev.params.uid);
+  if (a.estado === "Declined" && b.estado !== "Declined") return avisarAdmin("seguridad", "⚠️", `Verificación rechazada: ${await nombreAdm(ev.params.uid)}`, "Didit no aprobó su cédula o su cara. Puede ser un intento de suplantación.", ev.params.uid);
+});
+
+exports.avisoSanciones = onDocumentWritten("sanciones/{uid}", async (ev) => {
+  if (!ev.data.after.exists) return;
+  const a = ev.data.after.data(), b = ev.data.before.exists ? ev.data.before.data() : {};
+  if ((a.strikes || 0) <= (b.strikes || 0) && !(a.eliminado && !b.eliminado)) return;
+  const quien = await nombreAdm(ev.params.uid);
+  return avisarAdmin("seguridad", "⛔", a.eliminado ? `Cuenta bloqueada: ${quien}` : `Sanción a ${quien} (${a.strikes}/3)`, a.eliminado ? "Llegó a 3 faltas: su perfil se quitó de Fixa." : "Escribió algo ofensivo. Queda suspendido 7 días.", ev.params.uid);
+});
+
+exports.avisoEvidencias = onDocumentWritten("evidencias/{id}", async (ev) => {
+  if (!ev.data.after.exists) return;
+  const a = ev.data.after.data(), b = ev.data.before.exists ? ev.data.before.data() : {};
+  if (a.cliOk === "no" && b.cliOk !== "no")
+    return avisarAdmin("queja", "👎", `Cliente dice que el trabajo NO quedó bien`, `${await nombreAdm(a.cli)} sobre el trabajo de ${await nombreAdm(a.prov)}${a.cliMot ? ": " + a.cliMot : "."}`, a.cli);
+});
+
+exports.avisoPerfiles = onDocumentWritten("ofertas/{uid}", async (ev) => {
+  if (ev.data.before.exists || !ev.data.after.exists) return;
+  const d = ev.data.after.data();
+  return avisarAdmin("cuenta", "🧰", `Nuevo vecino ofreciendo servicios: ${d.nombre || ""}`, `${d.comuna || ""}${d.region ? ", " + d.region : ""} · ${(d.servicios || []).map((x) => x && x.cat).filter(Boolean).join(", ")}`, ev.params.uid);
 });

@@ -178,12 +178,12 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 <section id="vMe" hidden>
   <header class="hd"><h1 style="font-size:24px;letter-spacing:-.02em">Mi cuenta</h1></header>
   <div class="sec" style="padding-top:8px" id="meAuth"></div>
+  <div class="sec" id="secAdm" hidden><h2>Administrador <small>solo tú lo ves</small></h2><div class="list" id="meAdm"></div></div>
   <div class="sec" id="meBox"></div>
   <div class="sec"><h2>Verificación</h2><div id="meVer"></div></div>
   <div class="sec"><h2>Foto de perfil</h2><div id="meFoto"></div><input type="file" id="fotoIn" accept="image/*" style="display:none"></div>
   <div class="sec"><h2>Tu plan <small>para prestadores</small></h2><div class="list" id="mePlan"></div></div>
   <div class="sec"><h2>Seguridad</h2><div id="meSeg"></div></div>
-  <div class="sec" id="secAdm" hidden><h2>Administrador <small>solo tú lo ves</small></h2><div class="list" id="meAdm"></div></div>
   <div class="sec"><h2>Cómo funciona</h2>
     <div class="list">
       <div class="rq"><b>1. Busca o publica una solicitud</b><span style="color:var(--mut);font-size:14px">Filtra por comuna y servicio, o publica lo que necesitas.</span></div>
@@ -431,7 +431,7 @@ const GRATIS=2; /* trabajos que se pueden aceptar gratis; después hay que tener
 const PLANES={pro:{n:'Fix Activo',p:3990,per:'mes',dias:30,r:'Para seguir apareciendo y recibir clientes.',b:['Tu perfil sigue visible en las búsquedas de tus comunas','Recibes solicitudes y horas con Fixy sin límite','Insignia FIX en tu perfil']},dst:{n:'Fix Top',p:8990,per:'mes',dias:30,r:'Para salir de los primeros y conseguir más clientes.',b:['Todo lo de Fix Activo','Apareces entre los primeros de tu comuna','Marco de color y etiqueta FIX TOP','Fixy te recomienda primero al tomar hora']}};
 /* pago en línea con Webpay: activo en el sitio de pruebas; en fixaapp.cl se activa cuando Transbank entregue el código de comercio */
 const COBRO=['fixaapp.cl','www.fixaapp.cl','fixa-qa.netlify.app','localhost'].includes(location.hostname);
-let pagoAviso='',fotosP={},fotoOk={},fotoMsg='',fotoCargando=false,fotoAcepto=false;
+let avisos=[],pagosAdm=[],avFil='',avN=15,pagoN=10,pagoAviso='',fotosP={},fotoOk={},fotoMsg='',fotoCargando=false,fotoAcepto=false;
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)};
@@ -975,12 +975,40 @@ function renderSafe(){
   $('meTrab').innerHTML=!ok?'<div class="empty" style="padding:18px">Inicia sesión para ver tus solicitudes.</div>':Jup.length?Jup.slice(0,30).map(jobCard).join(''):'<div class="empty" style="padding:18px">No tienes servicios próximos. Cuando pidas o aceptes una hora, aparece aquí con su chat.</div>';
   $('secHist').hidden=!ok||!Jh.length;$('histN').textContent=Jh.length;$('meHist').innerHTML=Jh.slice(0,40).map(jobCard).join('');
   $('meSeg').innerHTML=!ok?'<div class="sbox"><button class="btn alt full" data-act="legal">Términos y privacidad</button></div>':`<div class="sbox">${blk.length?`<b style="font-size:14px">Bloqueados</b>${blk.map(u=>`<div class="res"><span>${esc(nomOf(u))}</span><button class="lnk" data-act="unblk" data-id="${esc(u)}">Desbloquear</button></div>`).join('')}`:'<span style="color:var(--mut);font-size:14px">No has bloqueado a nadie.</span>'}
-   <button class="btn alt full" data-act="legal">Términos y privacidad</button><button class="lnk" data-act="delacc">Eliminar mi cuenta y mis datos</button></div>`;
+   <button class="btn alt full" data-act="queja">💬 Escribir a Fixa: queja o sugerencia</button><button class="btn alt full" data-act="legal">Términos y privacidad</button><button class="lnk" data-act="delacc">Eliminar mi cuenta y mis datos</button></div>`;
   $('secAdm').hidden=!(ok&&owner);
+  {const nb=document.querySelector('.nav [data-tab=vMe]'),nl=ok&&owner?avisos.filter(x=>!x.leido).length:0;if(nb){nb.style.position='relative';let d=nb.querySelector('.avdot');if(nl&&!d){d=document.createElement('span');d.className='avdot';d.style.cssText='position:absolute;top:4px;right:22%;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:#b3261e;color:#fff;font-size:10.5px;font-weight:800;display:grid;place-items:center';nb.appendChild(d)}if(d){if(nl)d.textContent=nl>9?'9+':nl;else d.remove()}}}
   if(ok&&owner)renderAdm();
 }
+const tms=f=>!f?0:typeof f.toMillis==='function'?f.toMillis():f.__ts||(typeof f==='string'?Date.parse(f):0)||0;
+const fechaHora=ms=>ms?new Date(ms).toLocaleString('es-CL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const pesos=n=>'$'+Math.round(n||0).toLocaleString('es-CL');
+const AVT={'':'Todo',pago:'💰 Pagos',queja:'💬 Quejas y reportes',seguridad:'🛡️ Seguridad',cuenta:'👤 Cuentas'};
+function bandejaAdm(){
+  const nl=avisos.filter(a=>!a.leido).length,L=avisos.filter(a=>!avFil||a.tipo===avFil);
+  return `<div class="sbox"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📥 Tu bandeja${nl?` <span style="background:#b3261e;color:#fff;border-radius:99px;padding:1px 8px;font-size:12px">${nl} nuevos</span>`:''}</b>${nl?`<button class="lnk" data-act="avtodo">Marcar todo leído</button>`:''}</div>
+  <small style="color:var(--mut)">Pagos, quejas, reportes y avisos de seguridad. Solo tú la ves.</small>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(AVT).map(([k,n])=>`<button class="chip${avFil===k?' on':''}" data-act="avfil" data-k="${k}" style="font-size:12.5px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:${avFil===k?'var(--ink,#1B4D3A)':'transparent'};color:${avFil===k?'#fff':'inherit'}">${n}${k&&avisos.some(a=>a.tipo===k&&!a.leido)?' •':''}</button>`).join('')}</div>
+  ${L.length?L.slice(0,avN).map(a=>`<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px;display:grid;gap:2px;${a.leido?'opacity:.62':''}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(a.ico||'•')} ${esc(a.titulo||'')}</b>${a.leido?'':`<button class="lnk" data-act="avleer" data-id="${esc(a._id)}" style="white-space:nowrap">Leído</button>`}</div>${a.detalle?`<span>${esc(a.detalle)}</span>`:''}<small style="color:var(--mut)">${esc(fechaHora(tms(a.f)))}</small></div>`).join('')
+   +(L.length>avN?`<button class="lnk" data-act="avmas">Ver más (${L.length-avN})</button>`:''):'<span style="color:var(--mut);font-size:14px">No hay avisos todavía.</span>'}</div>`}
+function pagosAdmBox(){
+  const now=new Date(),ini=new Date(now.getFullYear(),now.getMonth(),1).getTime(),iniAnt=new Date(now.getFullYear(),now.getMonth()-1,1).getTime();
+  const P=pagosAdm.map(p=>({...p,ms:tms(p.creado)||tms(p.actualizado)})).sort((a,b)=>b.ms-a.ms);
+  const pag=P.filter(p=>p.estado==='pagado'||p.estado==='reembolsado'||p.reembolsado);
+  const sum=(L)=>L.reduce((t,p)=>t+(Number(p.monto)||0),0),sal=(L)=>L.reduce((t,p)=>t+(Number(p.reembolsado)||(p.estado==='reembolsado'?Number(p.monto)||0:0)),0);
+  const mes=pag.filter(p=>p.ms>=ini),ant=pag.filter(p=>p.ms>=iniAnt&&p.ms<ini);
+  const act=ofs.filter(o=>!o.ejemplo),nPro=act.filter(o=>isOn(o,'pro')).length,nTop=act.filter(o=>isOn(o,'dst')).length;
+  const ST={pagado:['✓ Pagado','#0a6b43'],reembolsado:['↩️ Reembolsado','#8a5a00'],rechazado:['✗ Rechazado','#b3261e'],anulado:['Anulado','var(--mut)'],timeout:['Se acabó el tiempo','var(--mut)'],creado:['Sin terminar','var(--mut)']};
+  const nm=now.toLocaleString('es-CL',{month:'long'});
+  const tile=(t,v,sub)=>`<div style="background:var(--sf2);border-radius:12px;padding:10px"><small style="color:var(--mut)">${t}</small><div style="font-size:20px;font-weight:800">${v}</div>${sub?`<small style="color:var(--mut)">${sub}</small>`:''}</div>`;
+  return `<div class="sbox"><b>💳 Pagos de planes</b>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tile('Entró en '+nm,pesos(sum(mes)),mes.length+' pago'+(mes.length===1?'':'s'))}${tile('Salió en '+nm,pesos(sal(mes)),'reembolsos')}${tile('Mes anterior',pesos(sum(ant)-sal(ant)),'neto')}${tile('Total desde el inicio',pesos(sum(pag)-sal(pag)),'neto')}</div>
+  <div style="font-size:14px">Planes activos ahora: <b>${nPro}</b> Fix Activo · <b>${nTop}</b> Fix Top</div>
+  <small style="color:var(--mut)">Montos antes de la comisión de Transbank. El depósito a tu cuenta y las anulaciones se ven en el portal de Transbank.</small>
+  ${P.slice(0,pagoN).map(p=>{const st=ST[p.reembolsado&&p.estado!=='reembolsado'?'reembolsado':p.estado]||[p.estado,'var(--mut)'];return `<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px;display:flex;justify-content:space-between;gap:8px"><span><b>${esc(nomOf(p.uid))}</b> · ${esc((PLANES[p.plan]||{}).n||p.plan||'')}<br><small style="color:var(--mut)">${esc(fechaHora(p.ms))}${p.tipoPago?' · '+esc(p.tipoPago==='VD'?'Débito':p.tipoPago==='VP'?'Prepago':'Crédito'):''}</small></span><span style="text-align:right;white-space:nowrap"><b>${pesos(p.monto)}</b><br><small style="color:${st[1]};font-weight:700">${st[0]}</small></span></div>`}).join('')||'<span style="color:var(--mut);font-size:14px">Todavía no hay pagos.</span>'}
+  ${P.length>pagoN?`<button class="lnk" data-act="pagomas">Ver más (${P.length-pagoN})</button>`:''}</div>`}
 function renderAdm(){
-  const out=[];
+  const out=[bandejaAdm(),pagosAdmBox()];
   const R=reps.flatMap(d=>(d.items||[]).map(x=>({...x,by:d._id}))).sort((a,b)=>String(b.f).localeCompare(String(a.f))).slice(0,30);
   out.push(`<div class="sbox"><b>Reportes (${R.length})</b>${R.map(x=>`<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px"><b>${esc(x.m)}</b> · ${esc(x.tipo)}: ${esc(x.nom||'')}<br><small style="color:var(--mut)">De ${esc(nomOf(x.by))} · ${esc(fdate(x.f))}</small>${x.t?`<div>${esc(x.t)}</div>`:''}</div>`).join('')}</div>`);
   out.push(`<div class="sbox"><b>Evidencias por revisar (${evRev.length})</b><small style="color:var(--mut)">Aprueba solo si se ve claramente que el trabajo quedó bien. Las aprobadas suben el puntaje del vecino y aparecen en su perfil.</small>${evRev.slice().sort((x,y)=>(y.cliOk==='no')-(x.cliOk==='no')).map(ev=>`<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px"><b>${esc(ev.nomP||nomOf(ev.prov))} · ${esc((CAT[ev.cat]||{}).n||'')}</b><small style="color:var(--mut)">Cliente: ${esc(nomOf(ev.cli))} · ${esc(fdate(ev.f))}</small><small style="font-weight:700;color:${ev.cliOk==='no'?'#b3261e':ev.cliOk==='si'?'#0a6b43':'var(--mut)'}">${esc(ev.fEnv||ev.cliOk?cliSt(ev):'Evidencia antigua, sin confirmación del cliente')}</small><small style="color:var(--mut)">📷 ${Array.isArray(ev.tA)&&ev.tA.length?'Antes: '+esc(ev.tA.map(hFoto).join(', '))+' · Después: '+esc((ev.tD||[]).map(hFoto).join(', ')):'Sin hora registrada (evidencia antigua)'}</small>${baHtml((ev.antes||[])[0],(ev.despues||[])[0])}<div class="evth">${[...(ev.antes||[]),...(ev.despues||[])].filter(okImg).map(s=>`<img src="${s}" alt="">`).join('')}</div>${ev.nota?`<div style="font-size:14px">${esc(ev.nota)}</div>`:''}<input id="erm-${esc(ev._id)}" maxlength="150" placeholder="Motivo si la rechazas (opcional)"><div class="rowb"><button class="btn" style="flex:1" data-act="eap" data-id="${esc(ev._id)}">Aprobar</button><button class="btn alt" style="flex:1" data-act="erj" data-id="${esc(ev._id)}">Rechazar</button></div></div>`).join('')}</div>`);
@@ -1230,7 +1258,8 @@ $('shTrab').addEventListener('submit',async e=>{
 /* reportar */
 function openRep(t,id,nom){
   repCtx={t,id,nom};
-  $('shRep').innerHTML=`<h2>Reportar</h2><p style="margin:0;color:var(--mut);font-size:14px">Solo el equipo de Fixa ve tu reporte.</p><form id="fRep"><label>Motivo<select id="rpM">${['Comportamiento inapropiado','Posible estafa','Perfil falso','No se presentó','Trabajo mal hecho','Otro'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>¿Qué pasó?<textarea id="rpT" rows="3" maxlength="400"></textarea></label>${id!==me?'<label class="chk"><input type="checkbox" id="rpB"> También bloquear a esta persona</label>':''}<p class="err" id="rpE"></p><button class="btn full" id="rpOk">Enviar reporte</button></form><p style="color:var(--mut);font-size:12.5px;margin:12px 0 0">Si estás en peligro, llama al 133 (Carabineros).</p>`;
+  const app=t==='app';
+  $('shRep').innerHTML=`<h2>${app?'Escríbele a Fixa':'Reportar'}</h2><p style="margin:0;color:var(--mut);font-size:14px">${app?'Cuéntanos qué pasó o qué mejorarías. Lo lee directamente el equipo de Fixa.':'Solo el equipo de Fixa ve tu reporte.'}</p><form id="fRep"><label>${app?'Tipo':'Motivo'}<select id="rpM">${(app?['Algo no funciona','Queja','Sugerencia','Problema con un pago','Otro']:['Comportamiento inapropiado','Posible estafa','Perfil falso','No se presentó','Trabajo mal hecho','Otro']).map(x=>`<option>${x}</option>`).join('')}</select></label><label>¿Qué pasó?<textarea id="rpT" rows="3" maxlength="400"></textarea></label>${id!==me&&!app?'<label class="chk"><input type="checkbox" id="rpB"> También bloquear a esta persona</label>':''}<p class="err" id="rpE"></p><button class="btn full" id="rpOk">${app?'Enviar':'Enviar reporte'}</button></form>${app?'':'<p style="color:var(--mut);font-size:12.5px;margin:12px 0 0">Si estás en peligro, llama al 133 (Carabineros).</p>'}`;
   openSh('rep');
 }
 $('shRep').addEventListener('submit',async e=>{
@@ -1239,7 +1268,7 @@ $('shRep').addEventListener('submit',async e=>{
   try{const s=await db.doc('reportes/'+me).get(),prev=(dat(s)||{}).items||[];
     await db.doc('reportes/'+me).set({items:[...prev,{tipo:repCtx.t,id:repCtx.id,nom:repCtx.nom||'',m:$('rpM').value,t:$('rpT').value.trim(),f:today()}].slice(-30)});
     if($('rpB')&&$('rpB').checked)await setBlk([...new Set([...blk,repCtx.id])]);
-    $('shRep').innerHTML='<h2>Gracias por avisar</h2><p style="color:var(--mut)">Revisaremos tu reporte. Si bloqueaste a esta persona, ya no la verás.</p><button class="btn full" data-act="close">Cerrar</button>'}
+    $('shRep').innerHTML=repCtx.t==='app'?'<h2>¡Gracias por escribirnos!</h2><p style="color:var(--mut)">Lo leeremos pronto. Si es un problema, intentaremos resolverlo lo antes posible.</p><button class="btn full" data-act="close">Cerrar</button>':'<h2>Gracias por avisar</h2><p style="color:var(--mut)">Revisaremos tu reporte. Si bloqueaste a esta persona, ya no la verás.</p><button class="btn full" data-act="close">Cerrar</button>'}
   catch(x){$('rpE').textContent=errMsg(x);$('rpOk').disabled=false}
 });
 /* verificación de identidad automática con Didit (cédula + prueba de vida + coincidencia de rostro) */
@@ -1335,6 +1364,12 @@ document.addEventListener('click',async e=>{
   else if(!me){openLogin();return}
   else if(a==='ver')openVer();
   else if(a==='foto')pedirFoto();
+  else if(a==='avfil'){avFil=b.dataset.k||'';avN=15;renderSafe()}
+  else if(a==='avmas'){avN+=20;renderSafe()}
+  else if(a==='pagomas'){pagoN+=20;renderSafe()}
+  else if(a==='avleer'&&owner&&db)db.doc('avisosAdmin/'+b.dataset.id).update({leido:true}).catch(()=>{});
+  else if(a==='avtodo'&&owner&&db)avisos.filter(x=>!x.leido).forEach(x=>db.doc('avisosAdmin/'+x._id).update({leido:true}).catch(()=>{}));
+  else if(a==='queja')openRep('app','fixa','La app Fixa');
   else if(a==='fotodel')quitarFoto();
   else if(a==='delacc')openDel();
   else if(a==='ofp')openOfp(b.dataset.uid,b.dataset.id);
@@ -1434,7 +1469,9 @@ render();
   if(me){db.doc('prefs/'+me).onSnapshot(d=>{blk=(dat(d)||{}).blk||[];render()},()=>{});
     db.doc('privado/'+me).onSnapshot(d=>{myPriv=dat(d);render()},()=>{});
     for(const f of ['cli','prov'])db.collection('chats').where(f,'==',me).onSnapshot(s=>{for(const k in chats)if(chats[k][f]===me)delete chats[k];for(const d of s.docs)chats[d.id]=d.data();render()},()=>{})}
-  if(owner){db.collection('reportes').limit(500).onSnapshot(s=>{reps=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{})}
+  if(owner){db.collection('reportes').limit(500).onSnapshot(s=>{reps=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{});
+    db.collection('avisosAdmin').orderBy('f','desc').limit(300).onSnapshot(s=>{avisos=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{});
+    db.collection('pagos').limit(2000).onSnapshot(s=>{pagosAdm=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{})}
 })();
 }
 </script>

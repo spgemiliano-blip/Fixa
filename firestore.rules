@@ -178,6 +178,12 @@ service cloud.firestore {
     match /bolsa/{uid}    { allow read, write: if isMe(uid) || isAdmin(); }
     match /reportes/{uid} { allow read, write: if isMe(uid) || isAdmin(); }
 
+    // Bandeja del administrador: solo la lee el administrador; él solo puede marcar avisos como leídos o borrarlos
+    match /avisosAdmin/{id} {
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leido']);
+      allow create: if false;
+    }
     // Lista de administradores: solo se edita desde la consola
     match /admins/{uid} {
       allow read: if isMe(uid);
