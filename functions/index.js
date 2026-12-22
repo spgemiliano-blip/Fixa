@@ -766,6 +766,13 @@ exports.moderarPedidos = onDocumentWritten("pedidos/{uid}", async (ev) => {
   if (!ev.data.after.exists) return;
   const items = ev.data.after.data().items || [];
   const txt = (p) => [p && p.detalle, p && p.titulo, p && p.sector, p && p.nombre, p && p.cuando].filter(Boolean).join(" ");
+  const raros = items.filter((p) => p && !CATN[p.cat]);
+  if (raros.length) {
+    const pp = await db.doc("pedidoPend/" + ev.params.uid).get();
+    const okIds = new Set(((pp.exists && pp.data().items) || []).filter((x) => x.estado === "aprobado").map((x) => x.id));
+    const malos = raros.filter((p) => !(p.cat === "otro" && okIds.has(p.id)));
+    if (malos.length) return ev.data.after.ref.update({ items: items.filter((p) => p && !malos.includes(p)) });
+  }
   const CAMPOS = ["detalle", "titulo", "sector", "nombre", "cuando"];
   if (items.some((p) => p && CAMPOS.some((k) => conDatos(p[k])))) {
     return ev.data.after.ref.update({ items: items.map((p) => {
@@ -813,7 +820,7 @@ exports.eliminarCuenta = onCall({ timeoutSeconds: 120 }, async (req) => {
   if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
   await avisarAdmin("cuenta", "🗑️", "Cuenta eliminada: " + (await nombreAdm(uid)), "La persona borró su cuenta y sus datos.", uid);
   const docs = ["trabajos", "resp", "ofertas", "pedidos", "resenas", "verif", "bolsa", "prefs", "privado", "codigos", "reportes",
-    "bandeja", "miresp", "stats", "verificaciones", "fixyUso", "sanciones", "fotos", "fotoIntentos", "insignias", "servicioPend", "serviciosOk"].map((c) => db.doc(c + "/" + uid));
+    "bandeja", "miresp", "stats", "verificaciones", "fixyUso", "sanciones", "fotos", "fotoIntentos", "insignias", "servicioPend", "serviciosOk", "pedidoPend"].map((c) => db.doc(c + "/" + uid));
   const qs = [db.collection("chats").where("cli", "==", uid), db.collection("chats").where("prov", "==", uid),
     db.collection("evidencias").where("cli", "==", uid), db.collection("evidencias").where("prov", "==", uid),
     db.collection("feed").where("uid", "==", uid)];
@@ -1073,8 +1080,9 @@ exports.proponerServicio = onCall(async (req) => {
 async function esAdmin(uid) { return !!uid && (await db.doc("admins/" + uid).get()).exists; }
 exports.revisarServicio = onCall(async (req) => {
   if (!req.auth || !(await esAdmin(req.auth.uid))) throw new HttpsError("permission-denied", "Solo el administrador.");
-  const { uid, id, ok, motivo, sancion } = req.data || {};
+  const { uid, id, ok, motivo, sancion, kind } = req.data || {};
   if (typeof uid !== "string" || typeof id !== "string") throw new HttpsError("invalid-argument", "Faltan datos.");
+  if (kind === "pedido") return revisarPedido(uid, id, ok, motivo, sancion);
   const pref = db.doc("servicioPend/" + uid), ps = await pref.get();
   const items = (ps.exists && ps.data().items) || [], it = items.find((x) => x.id === id);
   if (!it) throw new HttpsError("not-found", "Esa propuesta ya no existe.");
@@ -1098,3 +1106,63 @@ exports.quitarServicio = onCall(async (req) => {
   await okRef.set({ items: A.filter((x) => x.k !== k) });
   return { ok: true };
 });
+
+/* Correo al administrador: solo quejas, reportes y servicios o pedidos por aprobar (los pagos no mandan correo) */
+const TIPOS_CORREO = { queja: "💬 Nueva queja o reporte en Fixa", servicio: "🆕 Algo por aprobar en Fixa" };
+exports.correoAvisoAdmin = onDocumentWritten({ document: "avisosAdmin/{id}", secrets: [RESEND_API_KEY] }, async (ev) => {
+  if (ev.data.before.exists || !ev.data.after.exists) return;
+  const a = ev.data.after.data();
+  if (!TIPOS_CORREO[a.tipo]) return;
+  if (!(await unaVez("adm_" + ev.params.id))) return;
+  const admins = await db.collection("admins").get();
+  for (const d of admins.docs) {
+    const para = await correoDe(d.id);
+    if (para) await enviarCorreo(para, TIPOS_CORREO[a.tipo] + ": " + String(a.titulo || "").slice(0, 80), `${a.ico || ""} ${a.titulo || ""}`,
+      [...String(a.detalle || "").split("\n").map(escH), a.tipo === "servicio" ? "Apruébalo o recházalo desde tu bandeja en Mi cuenta." : "Revísalo en tu bandeja en Mi cuenta."],
+      "Abrir mi bandeja");
+  }
+});
+
+/* ===== Pedidos "Otro": un cliente pide algo que no está en la lista. Queda privado hasta que el administrador lo aprueba. ===== */
+const s60 = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n);
+exports.proponerPedido = onCall(async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
+  const uid = req.auth.uid, d = (req.data || {}).p || {};
+  if (correoPendiente(req)) throw new HttpsError("permission-denied", "Confirma tu correo para continuar.");
+  if (await estaSuspendido(uid)) throw new HttpsError("permission-denied", "Tu cuenta está suspendida.");
+  if (!(await esVerificado(uid))) throw new HttpsError("failed-precondition", "Primero verifica tu identidad con tu carnet.", { motivo: "verificar" });
+  const p = { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), cat: "otro", nombre: s60(d.nombre, 60), titulo: s60(d.titulo, 40),
+    region: s60(d.region, 60), comuna: s60(d.comuna, 60), cuando: s60(d.cuando, 60), detalle: s60(d.detalle, 300),
+    presupuesto: Math.max(0, Math.min(10000000, Math.round(Number(d.presupuesto) || 0))), creado: hoyCL() };
+  if (p.titulo.length < 3) throw new HttpsError("invalid-argument", "Escribe qué necesitas (al menos 3 letras).");
+  if (!p.nombre || !p.region || !p.comuna) throw new HttpsError("invalid-argument", "Completa tu nombre, región y comuna.");
+  const todo = [p.titulo, p.detalle, p.cuando, p.nombre].join(" ");
+  if (conDatos(todo)) throw new HttpsError("invalid-argument", "No escribas teléfonos, correos ni direcciones: se comparten por el chat cuando el vecino acepta.");
+  if (esInsulto(todo)) throw new HttpsError("invalid-argument", "Revisa el texto: tiene palabras que no están permitidas.");
+  const ref = db.doc("pedidoPend/" + uid), snap = await ref.get(), items = (snap.exists && snap.data().items) || [];
+  if (items.filter((x) => x.estado === "pendiente").length >= 2) throw new HttpsError("resource-exhausted", "Ya tienes 2 pedidos esperando revisión. Espera la respuesta.");
+  const ia = await revisarServicioIA(p.titulo, p.detalle), lista = esIlicito(todo), riesgo = lista ? "prohibido" : ia.riesgo;
+  await ref.set({ items: [...items.slice(-20), { ...p, estado: "pendiente", f: Date.now(), riesgo }] });
+  await avisarAdmin("servicio", riesgo === "ok" ? "🆕" : "⚠️", `Pedido por revisar: "${p.titulo}"`,
+    `${await nombreAdm(uid)} · ${p.comuna}${p.presupuesto ? " · hasta " + PESOS(p.presupuesto) : ""}${p.detalle ? ". " + p.detalle : ""}\nIA: ${riesgo === "ok" ? "parece un pedido normal" : riesgo + " — " + (lista ? "tiene palabras de la lista de droga o sexo" : ia.motivo)}`,
+    uid, { pendUid: uid, pendId: p.id, pendKind: "pedido", riesgo });
+  return { ok: true };
+});
+
+async function revisarPedido(uid, id, ok, motivo, sancion) {
+  const ref = db.doc("pedidoPend/" + uid), snap = await ref.get(), items = (snap.exists && snap.data().items) || [];
+  const it = items.find((x) => x.id === id);
+  if (!it) throw new HttpsError("not-found", "Ese pedido ya no existe.");
+  if (it.estado !== "pendiente") return { ok: true, ya: it.estado };
+  it.estado = ok ? "aprobado" : "rechazado"; it.motivo = ok ? "" : String(motivo || "No cumple las reglas de Fixa.").slice(0, 160); it.rev = Date.now();
+  await ref.set({ items });
+  if (ok) {
+    const pref = db.doc("pedidos/" + uid), ps = await pref.get(), P = (ps.exists && ps.data().items) || [];
+    const { estado, f, riesgo, motivo: _m, rev, ...pub } = it;
+    await pref.set({ items: [pub, ...P].slice(0, 6) });
+  }
+  if (!ok && sancion) await sancionar(uid);
+  const av = await db.collection("avisosAdmin").where("pendId", "==", id).get();
+  for (const a of av.docs) await a.ref.update({ leido: true, resuelto: it.estado });
+  return { ok: true };
+}

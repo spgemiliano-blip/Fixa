@@ -14,8 +14,13 @@
 <meta property="og:site_name" content="Fixa">
 <meta property="og:title" content="¿Te echo una mano? 🔧 | Fixa">
 <meta property="og:description" content="Vecinos verificados de tu comuna para tu casa: pasto, piscina, aseo y más. Entra gratis a fixaapp.cl">
-<meta property="og:image" content="https://fixaapp.cl/icon-512.png">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://fixaapp.cl/og-fixa.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Fixa: vecinos verificados de tu comuna para trabajos en tu casa">
+<meta property="og:locale" content="es_CL">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://fixaapp.cl/og-fixa.jpg">
 <meta name="description" content="Fixa: app para encontrar vecinos que ofrecen servicios para la casa por comuna, como pasto, lavado de autos, piscinas y cuidado de perros. Se puede buscar, ver perfiles verificados con reseñas, publicar pedidos, solicitar servicios con chat, reportar o bloquear, tomar hora con un asistente y destacar el perfil con los planes Fix Activo y Fix Top. Diseño verde esmeralda dentro de un marco de celular; es un marketplace de servicios del hogar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -170,7 +175,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
   <header class="hd"><h1 style="font-size:24px;letter-spacing:-.02em">Pedidos</h1><button class="loc" data-act="loc"><span class="locTxt">Todo Chile</span></button></header>
   <p style="margin:0 18px;color:var(--mut);font-size:14px">Personas de tu zona que buscan ayuda. Si haces ese trabajo, escríbeles.</p>
   <div class="sec" id="secSol" hidden><h2>Solicitudes por confirmar <small>horas que te pidieron</small></h2><div class="list" id="meSol"></div></div>
-  <div class="sec" style="padding-top:12px"><button class="btn full" data-act="req">+ Publicar un pedido</button></div>
+  <div class="sec" style="padding-top:12px"><button class="btn full" data-act="req">+ Publicar un pedido</button><div id="miPedPend" style="margin-top:10px"></div></div>
   <div class="sec" id="secTrab"><h2>Próximos servicios <small>agendados y chats</small></h2><div class="list" id="meTrab"></div></div>
   <div class="sec" id="secHist" hidden><details><summary style="font-weight:800;font-size:17px;cursor:pointer">Historial <small style="color:var(--mut);font-weight:600">(<span id="histN">0</span>)</small></summary><div class="list" id="meHist" style="margin-top:10px"></div></details></div>
   <div class="sec"><h2>Mis pedidos</h2><div class="list" id="meReq"></div></div>
@@ -316,6 +321,8 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
     <form id="fReq">
       <label>Tu nombre<input id="qNom" required maxlength="60"></label>
       <label>Servicio<select id="qCat" required></select></label>
+      <label id="qOtroL" hidden>¿Qué necesitas?<input id="qOtro" maxlength="40" placeholder="Ej: armar un mueble"></label>
+      <p id="qOtroN" hidden style="margin:0;color:var(--mut);font-size:13px">Los pedidos "Otro" los revisa Fixa antes de publicarlos. No se aceptan servicios sexuales, drogas, armas ni nada ilegal.</p>
       <div class="two loc2"><label>Región<select id="qReg" required></select></label><label>Comuna<select id="qCom" required></select></label></div>
       <label>¿Para cuándo?<input id="qWhen" maxlength="60" placeholder="Ej: sábado en la mañana"></label>
       <label>Detalle<textarea id="qDet" rows="3" maxlength="300" placeholder="Ej: patio de 100 m², pasto alto (sin dirección ni teléfono)"></textarea></label>
@@ -420,7 +427,9 @@ const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
 /* Servicios "Otro": los propone un vecino, los aprueba el administrador y recién ahí se muestran */
 const OTRO_I=`<circle cx="6" cy="12" r="1.8" ${S}/><circle cx="12" cy="12" r="1.8" ${S}/><circle cx="18" cy="12" r="1.8" ${S}/>`;
 CAT.otro={k:'otro',n:'Otros servicios',s:'Otros',c:'#5b6770',b:'#e6e9eb',i:OTRO_I};
-let svcOk={},ofsRaw=[],miPend=[];
+let svcOk={},ofsRaw=[],miPend=[],miPedPend=[];
+function drawPedPend(){const el=$('miPedPend');if(!el)return;const L=miPedPend.filter(x=>x.estado!=='aprobado').slice(-3).reverse();
+  el.innerHTML=L.map(i=>`<div class="note" style="font-size:13.5px;margin-top:6px">${i.estado==='pendiente'?'⏳':'✗'} Tu pedido <b>"${esc(i.titulo)}"</b> ${i.estado==='pendiente'?'está en revisión. Fixa lo revisa antes de publicarlo.':'no fue aprobado'+(i.motivo?': '+esc(i.motivo):'.')}</div>`).join('')}
 const esOtro=k=>/^x_/.test(k||'');
 function mergeOfs(){ofs=ofsRaw.map(o=>{const x=svcOk[o._id];return x&&x.length?{...o,servicios:[...(o.servicios||[]).filter(s=>!esOtro(s.cat)),...x.map(i=>({cat:i.k,precio:+i.precio||0}))]}:o})}
 function regOtros(){for(const L of Object.values(svcOk))for(const i of L)CAT[i.k]={k:i.k,n:i.n,s:i.n,c:'#5b6770',b:'#e6e9eb',i:OTRO_I,d:i.d||''}}
@@ -446,7 +455,7 @@ const GRATIS=2; /* trabajos que se pueden aceptar gratis; después hay que tener
 const PLANES={pro:{n:'Fix Activo',p:3990,per:'mes',dias:30,r:'Para seguir apareciendo y recibir clientes.',b:['Tu perfil sigue visible en las búsquedas de tus comunas','Recibes solicitudes y horas con Fixy sin límite','Insignia FIX en tu perfil']},dst:{n:'Fix Top',p:8990,per:'mes',dias:30,r:'Para salir de los primeros y conseguir más clientes.',b:['Todo lo de Fix Activo','Apareces entre los primeros de tu comuna','Marco de color y etiqueta FIX TOP','Fixy te recomienda primero al tomar hora']}};
 /* pago en línea con Webpay: activo en el sitio de pruebas; en fixaapp.cl se activa cuando Transbank entregue el código de comercio */
 const COBRO=['fixaapp.cl','www.fixaapp.cl','fixa-qa.netlify.app','localhost'].includes(location.hostname);
-let avisos=[],pagosAdm=[],avFil='',avN=15,pagoN=10,pagoAviso='',fotosP={},fotoOk={},fotoMsg='',fotoCargando=false,fotoAcepto=false;
+let avisos=[],pagosAdm=[],visitasAdm={},avFil='',avN=15,pagoN=10,pagoAviso='',fotosP={},fotoOk={},fotoMsg='',fotoCargando=false,fotoAcepto=false;
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)};
@@ -527,7 +536,7 @@ function pcard(o){
 function rcard(p){
   const c=CAT[p.cat]||CATS[0],mine=p._uid===me,k=p._uid+'~'+p.id;
   const offs=mine?Object.entries(rsp).filter(([u,r])=>u!==me&&r&&r.ofp&&r.ofp[k]&&!blk.includes(u)&&ofs.some(o=>o._id===u)).map(([u,r])=>({u,t:String(r.ofp[k].t||'')})):[];
-  return `<article class="rq"><div class="top"><span class="th" style="background:${c.b}">${ico(c)}</span><div><b>${cara(p._uid,22)?`<span style="display:inline-flex;vertical-align:middle;margin-right:6px">${cara(p._uid,22)}</span>`:''}${esc(p.nombre)} busca ${esc(c.n.toLowerCase())}</b><div class="meta">${esc(p.comuna)} · ${esc(fdate(p.creado))}</div></div></div>
+  return `<article class="rq"><div class="top"><span class="th" style="background:${c.b}">${ico(c)}</span><div><b>${cara(p._uid,22)?`<span style="display:inline-flex;vertical-align:middle;margin-right:6px">${cara(p._uid,22)}</span>`:''}${esc(p.nombre)} busca ${esc(p.cat==='otro'?(p.titulo||'un servicio'):c.n.toLowerCase())}</b><div class="meta">${esc(p.comuna)} · ${esc(fdate(p.creado))}</div></div></div>
   <div style="display:flex;gap:6px;flex-wrap:wrap">${p.cuando?`<span class="when">${esc(p.cuando)}</span>`:''}${+p.presupuesto>0?`<span class="when" style="color:var(--acc)">${esc(clp(+p.presupuesto))}</span>`:''}</div>
   ${p.detalle?`<div style="font-size:14px">${esc(p.detalle)}</div>`:''}
   ${offs.length?`<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px"><b style="font-size:13px">${offs.length===1?'1 vecino ofrece':offs.length+' vecinos ofrecen'} ayuda</b>${offs.map(x=>`<div class="rv"><b>${esc(nomOf(x.u))}</b> ${vb(ofs.find(o=>o._id===x.u))}<div>${esc(x.t)}</div><div class="rowb" style="margin-top:6px"><button class="btn alt" data-act="det" data-id="${esc(x.u)}">Ver perfil</button><button class="btn" data-act="eleg" data-u="${esc(x.u)}" data-id="${esc(p.id)}">Elegir</button></div></div>`).join('')}</div>`:''}
@@ -596,7 +605,8 @@ document.addEventListener('click',async e=>{
 });
 
 /* formulario perfil */
-$('oReg').innerHTML=opts(Object.keys(REG),'Elige');$('qReg').innerHTML=opts(Object.keys(REG),'Elige');$('qCat').innerHTML=catOpts('Elige servicio');
+$('oReg').innerHTML=opts(Object.keys(REG),'Elige');$('qReg').innerHTML=opts(Object.keys(REG),'Elige');$('qCat').innerHTML=catOpts('Elige servicio')+'<option value="otro">Otro (no está en la lista)</option>';
+const qOtroVer=()=>{const o=$('qCat').value==='otro';$('qOtroL').hidden=!o;$('qOtroN').hidden=!o;$('qOtro').required=o};$('qCat').addEventListener('change',qOtroVer);
 $('oSvc').innerHTML=CATS.map(c=>`<div class="row"><label><input type="checkbox" value="${c.k}">${esc(c.n)}</label><input type="number" min="0" step="1000" inputmode="numeric" placeholder="$ desde" data-p="${c.k}" aria-label="Precio desde, ${esc(c.n)}" style="min-height:40px;padding:6px 10px"></div>`).join('');
 const fillO=(sel,cov)=>{const r=$('oReg').value,l=r?REG[r]:[];$('oCom').innerHTML=opts(l,'Elige');$('oCom').value=sel||'';$('oCov').innerHTML=l.length?l.map(c=>`<label><input type="checkbox" value="${esc(c)}"${(cov||[]).includes(c)?' checked':''}>${esc(c)}</label>`).join(''):'<small style="color:var(--mut)">Elige primero tu región</small>'};
 $('oReg').onchange=()=>fillO();
@@ -669,7 +679,7 @@ function openReq(){
   if(!me){openLogin('Inicia sesión para publicar un pedido.');return}
   if(!isVer(me)){verAviso='Para publicar un pedido, primero verifica tu identidad con tu carnet. Toma unos 2 minutos.';openVer();return}
   $('qErr').textContent='';
-  $('qNom').value=last.nombre||mine.nombre||'';$('qCat').value=f.cat;
+  $('qNom').value=last.nombre||mine.nombre||'';$('qCat').value=esOtro(f.cat)?'otro':f.cat;qOtroVer();
   $('qReg').value=f.reg||last.region||'';fillQ(f.com||last.comuna);$('qWhen').value='';$('qDet').value='';$('qPre').value='';
   openSh('req');
 }
@@ -681,6 +691,14 @@ $('fReq').onsubmit=async e=>{
   if(!isVer(me)){verAviso='Para publicar un pedido, primero verifica tu identidad con tu carnet.';openVer();return}
   const mineP=pes.filter(p=>p._uid===me).map(({_uid,...p})=>p);
   if(mineP.length>=5){err.textContent='Máximo 5 pedidos activos. Borra uno resuelto.';return}
+  if($('qCat').value==='otro'){
+    if(conDatos($('qOtro').value)){err.textContent=DATOS_MSG;return}
+    if($('qOtro').value.trim().length<3){err.textContent='Escribe qué necesitas.';return}
+    $('qOk').disabled=true;
+    try{await fnc('proponerPedido')({p:{nombre:$('qNom').value.trim(),titulo:$('qOtro').value.trim(),region:$('qReg').value,comuna:$('qCom').value,cuando:$('qWhen').value.trim(),detalle:$('qDet').value.trim(),presupuesto:Math.max(0,+$('qPre').value||0)}});
+      $('qOtro').value='';closeSh();document.querySelector('.nav [data-tab=vReq]').click()}
+    catch(x){if(x&&x.details&&x.details.motivo==='verificar'){openVer()}else err.textContent=(x&&x.message)||'No se pudo enviar. Intenta de nuevo.'}
+    $('qOk').disabled=false;return}
   const p={id:'p'+Date.now().toString(36),nombre:$('qNom').value.trim(),cat:$('qCat').value,region:$('qReg').value,comuna:$('qCom').value,cuando:$('qWhen').value.trim(),detalle:$('qDet').value.trim(),presupuesto:Math.max(0,+$('qPre').value||0),creado:today()};
   $('qOk').disabled=true;
   try{await db.doc('pedidos/'+me).set({items:[p,...mineP]});closeSh();f.reg=p.region;f.com=p.comuna;f.cat=p.cat;save();document.querySelector('.nav [data-tab=vReq]').click()}catch(x){err.textContent=errMsg(x)}
@@ -1016,13 +1034,13 @@ function renderSafe(){
 const tms=f=>!f?0:typeof f.toMillis==='function'?f.toMillis():f.__ts||(typeof f==='string'?Date.parse(f):0)||0;
 const fechaHora=ms=>ms?new Date(ms).toLocaleString('es-CL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
 const pesos=n=>'$'+Math.round(n||0).toLocaleString('es-CL');
-const AVT={'':'Todo',servicio:'🆕 Servicios',pago:'💰 Pagos',queja:'💬 Quejas y reportes',seguridad:'🛡️ Seguridad',cuenta:'👤 Cuentas'};
+const AVT={'':'Todo',servicio:'🆕 Por aprobar',pago:'💰 Pagos',queja:'💬 Quejas y reportes',seguridad:'🛡️ Seguridad',cuenta:'👤 Cuentas'};
 function bandejaAdm(){
   const nl=avisos.filter(a=>!a.leido).length,L=avisos.filter(a=>!avFil||a.tipo===avFil);
   return `<div class="sbox"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>📥 Tu bandeja${nl?` <span style="background:#b3261e;color:#fff;border-radius:99px;padding:1px 8px;font-size:12px">${nl} nuevos</span>`:''}</b>${nl?`<button class="lnk" data-act="avtodo">Marcar todo leído</button>`:''}</div>
   <small style="color:var(--mut)">Pagos, quejas, reportes y avisos de seguridad. Solo tú la ves.</small>
   <div style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(AVT).map(([k,n])=>`<button class="chip${avFil===k?' on':''}" data-act="avfil" data-k="${k}" style="font-size:12.5px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:${avFil===k?'var(--ink,#1B4D3A)':'transparent'};color:${avFil===k?'#fff':'inherit'}">${n}${k&&avisos.some(a=>a.tipo===k&&!a.leido)?' •':''}</button>`).join('')}</div>
-  ${L.length?L.slice(0,avN).map(a=>`<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px;display:grid;gap:2px;${a.leido?'opacity:.62':''}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(a.ico||'•')} ${esc(a.titulo||'')}</b>${a.leido?'':`<button class="lnk" data-act="avleer" data-id="${esc(a._id)}" style="white-space:nowrap">Leído</button>`}</div>${a.detalle?`<span style="white-space:pre-line">${esc(a.detalle)}</span>`:''}${a.tipo==='servicio'&&a.pendId&&!a.resuelto?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0"><button class="btn" style="padding:8px 12px;font-size:13px" data-act="svok" data-u="${esc(a.pendUid)}" data-id="${esc(a.pendId)}">✓ Aprobar</button><button class="btn alt" style="padding:8px 12px;font-size:13px" data-act="svno" data-u="${esc(a.pendUid)}" data-id="${esc(a.pendId)}">Rechazar</button><button class="btn alt" style="padding:8px 12px;font-size:13px;color:#b3261e" data-act="svban" data-u="${esc(a.pendUid)}" data-id="${esc(a.pendId)}">Rechazar y sancionar</button></div>`:a.resuelto?`<small style="font-weight:700;color:${a.resuelto==='aprobado'?'#0a6b43':'#b3261e'}">${a.resuelto==='aprobado'?'✓ Aprobado: ya se muestra en su perfil':'✗ Rechazado'}</small>`:''}<small style="color:var(--mut)">${esc(fechaHora(tms(a.f)))}</small></div>`).join('')
+  ${L.length?L.slice(0,avN).map(a=>`<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px;display:grid;gap:2px;${a.leido?'opacity:.62':''}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(a.ico||'•')} ${esc(a.titulo||'')}</b>${a.leido?'':`<button class="lnk" data-act="avleer" data-id="${esc(a._id)}" style="white-space:nowrap">Leído</button>`}</div>${a.detalle?`<span style="white-space:pre-line">${esc(a.detalle)}</span>`:''}${a.tipo==='servicio'&&a.pendId&&!a.resuelto?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0"><button class="btn" style="padding:8px 12px;font-size:13px" data-act="svok" data-u="${esc(a.pendUid)}" data-id="${esc(a.pendId)}" data-kind="${esc(a.pendKind||'')}">✓ Aprobar</button><button class="btn alt" style="padding:8px 12px;font-size:13px" data-act="svno" data-u="${esc(a.pendUid)}" data-id="${esc(a.pendId)}" data-kind="${esc(a.pendKind||'')}">Rechazar</button><button class="btn alt" style="padding:8px 12px;font-size:13px;color:#b3261e" data-act="svban" data-u="${esc(a.pendUid)}" data-id="${esc(a.pendId)}" data-kind="${esc(a.pendKind||'')}">Rechazar y sancionar</button></div>`:a.resuelto?`<small style="font-weight:700;color:${a.resuelto==='aprobado'?'#0a6b43':'#b3261e'}">${a.resuelto==='aprobado'?(a.pendKind==='pedido'?'✓ Aprobado: ya está publicado en Pedidos':'✓ Aprobado: ya se muestra en su perfil'):'✗ Rechazado'}</small>`:''}<small style="color:var(--mut)">${esc(fechaHora(tms(a.f)))}</small></div>`).join('')
    +(L.length>avN?`<button class="lnk" data-act="avmas">Ver más (${L.length-avN})</button>`:''):'<span style="color:var(--mut);font-size:14px">No hay avisos todavía.</span>'}</div>`}
 function pagosAdmBox(){
   const now=new Date(),ini=new Date(now.getFullYear(),now.getMonth(),1).getTime(),iniAnt=new Date(now.getFullYear(),now.getMonth()-1,1).getTime();
@@ -1040,8 +1058,24 @@ function pagosAdmBox(){
   <small style="color:var(--mut)">Montos antes de la comisión de Transbank. El depósito a tu cuenta y las anulaciones se ven en el portal de Transbank.</small>
   ${P.slice(0,pagoN).map(p=>{const st=ST[p.reembolsado&&p.estado!=='reembolsado'?'reembolsado':p.estado]||[p.estado,'var(--mut)'];return `<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px;display:flex;justify-content:space-between;gap:8px"><span><b>${esc(nomOf(p.uid))}</b> · ${esc((PLANES[p.plan]||{}).n||p.plan||'')}<br><small style="color:var(--mut)">${esc(fechaHora(p.ms))}${p.tipoPago?' · '+esc(p.tipoPago==='VD'?'Débito':p.tipoPago==='VP'?'Prepago':'Crédito'):''}</small></span><span style="text-align:right;white-space:nowrap"><b>${pesos(p.monto)}</b><br><small style="color:${st[1]};font-weight:700">${st[0]}</small></span></div>`}).join('')||'<span style="color:var(--mut);font-size:14px">Todavía no hay pagos.</span>'}
   ${P.length>pagoN?`<button class="lnk" data-act="pagomas">Ver más (${P.length-pagoN})</button>`:''}</div>`}
+function statsAdm(){
+  const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const hoy=new Date();hoy.setHours(0,0,0,0);const lun=new Date(hoy);lun.setDate(hoy.getDate()-((hoy.getDay()+6)%7));
+  const W=[0,1,2,3].map(i=>{const a=new Date(lun);a.setDate(lun.getDate()-7*i);const b=new Date(a);b.setDate(a.getDate()+7);return {a:ymd(a),b:ymd(b),am:a.getTime(),bm:b.getTime(),t:i===0?'Esta semana':i===1?'Semana pasada':a.toLocaleDateString('es-CL',{day:'numeric',month:'short'})}});
+  const enS=(w,d)=>d&&String(d).slice(0,10)>=w.a&&String(d).slice(0,10)<w.b,enM=(w,ms)=>ms>=w.am&&ms<w.bm;
+  const J=jobs(),av=avisos.map(a=>({...a,ms:tms(a.f)}));
+  const fila=(n,fn,fmt)=>`<tr><td style="padding:5px 6px 5px 0">${n}</td>${W.map(w=>`<td style="text-align:right;padding:5px 4px;font-weight:${w===W[0]?800:500}">${fmt?fmt(fn(w)):fn(w)}</td>`).join('')}</tr>`;
+  return `<div class="sbox"><b>📈 Cómo va Fixa</b><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13.5px"><tr style="color:var(--mut)"><td></td>${W.map(w=>`<td style="text-align:right;padding:0 4px;font-size:12px">${esc(w.t)}</td>`).join('')}</tr>
+  ${fila('👀 Visitas',w=>Object.entries(visitasAdm).filter(([d])=>enS(w,d)).reduce((t,[,n])=>t+n,0))}
+  ${fila('📝 Pedidos publicados',w=>pes.filter(p=>enS(w,p.creado)).length)}
+  ${fila('📅 Solicitudes de servicio',w=>J.filter(j=>enS(w,j.creado)).length)}
+  ${fila('✅ Trabajos terminados',w=>J.filter(j=>j.pe==='terminado'&&enS(w,j.fecha)).length)}
+  ${fila('🧰 Vecinos nuevos que ofrecen',w=>av.filter(a=>a.tipo==='cuenta'&&a.ico==='🧰'&&enM(w,a.ms)).length)}
+  ${fila('🪪 Verificados nuevos',w=>av.filter(a=>a.tipo==='seguridad'&&a.ico==='✅'&&enM(w,a.ms)).length)}
+  ${fila('💰 Ingresos',w=>pagosAdm.filter(p=>p.estado==='pagado'&&enM(w,tms(p.creado)||tms(p.actualizado))).reduce((t,p)=>t+(+p.monto||0),0),pesos)}
+  </table></div><small style="color:var(--mut)">Visitas: una por persona al día. "Vecinos nuevos" y "verificados" se cuentan desde el 21 de diciembre.</small></div>`}
 function renderAdm(){
-  const out=[bandejaAdm(),pagosAdmBox()];
+  const out=[bandejaAdm(),statsAdm(),pagosAdmBox()];
   const R=reps.flatMap(d=>(d.items||[]).map(x=>({...x,by:d._id}))).sort((a,b)=>String(b.f).localeCompare(String(a.f))).slice(0,30);
   out.push(`<div class="sbox"><b>Reportes (${R.length})</b>${R.map(x=>`<div style="border-top:1px solid var(--line);padding-top:8px;font-size:14px"><b>${esc(x.m)}</b> · ${esc(x.tipo)}: ${esc(x.nom||'')}<br><small style="color:var(--mut)">De ${esc(nomOf(x.by))} · ${esc(fdate(x.f))}</small>${x.t?`<div>${esc(x.t)}</div>`:''}</div>`).join('')}</div>`);
   out.push(`<div class="sbox"><b>Evidencias por revisar (${evRev.length})</b><small style="color:var(--mut)">Aprueba solo si se ve claramente que el trabajo quedó bien. Las aprobadas suben el puntaje del vecino y aparecen en su perfil.</small>${evRev.slice().sort((x,y)=>(y.cliOk==='no')-(x.cliOk==='no')).map(ev=>`<div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px"><b>${esc(ev.nomP||nomOf(ev.prov))} · ${esc((CAT[ev.cat]||{}).n||'')}</b><small style="color:var(--mut)">Cliente: ${esc(nomOf(ev.cli))} · ${esc(fdate(ev.f))}</small><small style="font-weight:700;color:${ev.cliOk==='no'?'#b3261e':ev.cliOk==='si'?'#0a6b43':'var(--mut)'}">${esc(ev.fEnv||ev.cliOk?cliSt(ev):'Evidencia antigua, sin confirmación del cliente')}</small><small style="color:var(--mut)">📷 ${Array.isArray(ev.tA)&&ev.tA.length?'Antes: '+esc(ev.tA.map(hFoto).join(', '))+' · Después: '+esc((ev.tD||[]).map(hFoto).join(', ')):'Sin hora registrada (evidencia antigua)'}</small>${baHtml((ev.antes||[])[0],(ev.despues||[])[0])}<div class="evth">${[...(ev.antes||[]),...(ev.despues||[])].filter(okImg).map(s=>`<img src="${s}" alt="">`).join('')}</div>${ev.nota?`<div style="font-size:14px">${esc(ev.nota)}</div>`:''}<input id="erm-${esc(ev._id)}" maxlength="150" placeholder="Motivo si la rechazas (opcional)"><div class="rowb"><button class="btn" style="flex:1" data-act="eap" data-id="${esc(ev._id)}">Aprobar</button><button class="btn alt" style="flex:1" data-act="erj" data-id="${esc(ev._id)}">Rechazar</button></div></div>`).join('')}</div>`);
@@ -1151,6 +1185,9 @@ function openTrab(k){trKey=k;evForm=null;actMsg='';openSh('trab');drawTrab()}
 /* Código de llegada: el trabajador lo tiene, el cliente lo escribe al encontrarse */
 let codV={},codMsg={};
 const fnc=n=>firebase.app().functions('us-central1').httpsCallable(n);
+/* Visitas: se cuenta una por navegador al día (sin datos personales) */
+function contarVisita(){try{const d=today().slice(0,10);if(localStorage.getItem('fx-vis')===d||!db)return;localStorage.setItem('fx-vis',d);
+  db.doc('visitas/'+d).set({n:firebase.firestore.FieldValue.increment(1)},{merge:true}).catch(()=>{})}catch(e){}}
 /* Al cerrar el teclado en iPhone/iPad, Safari deja la página corrida hacia arriba: se devuelve a su lugar */
 (()=>{const esCampo=e=>e&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName);
   const volver=()=>setTimeout(()=>{if(!esCampo(document.activeElement)&&(window.scrollY||document.documentElement.scrollTop))window.scrollTo(0,0)},120);
@@ -1413,7 +1450,7 @@ document.addEventListener('click',async e=>{
   else if((a==='svok'||a==='svno'||a==='svban')&&owner){const ok=a==='svok';let motivo='';
     if(!ok){motivo=prompt('¿Por qué no se aprueba? (lo verá la persona)','No cumple las reglas de Fixa.');if(motivo===null)return}
     if(a==='svban'&&!confirm('Esto rechaza el servicio y suma una falta a la persona (suspensión de 7 días). ¿Seguir?'))return;
-    b.disabled=true;fnc('revisarServicio')({uid:b.dataset.u,id:b.dataset.id,ok,motivo,sancion:a==='svban'}).catch(x=>alert((x&&x.message)||'No se pudo.'))}
+    b.disabled=true;fnc('revisarServicio')({uid:b.dataset.u,id:b.dataset.id,ok,motivo,sancion:a==='svban',kind:b.dataset.kind||''}).catch(x=>alert((x&&x.message)||'No se pudo.'))}
   else if(a==='fotodel')quitarFoto();
   else if(a==='delacc')openDel();
   else if(a==='ofp')openOfp(b.dataset.uid,b.dataset.id);
@@ -1475,6 +1512,7 @@ render();
   setInterval(()=>{if(me&&!document.hidden)render()},60000);
   render();
   const t=setTimeout(()=>{$('status').textContent='No se pudo conectar todavía; los datos pueden estar desactualizados.'},10000);
+  contarVisita();
   db.collection('serviciosOk').limit(2000).onSnapshot(s=>{svcOk={};for(const d of s.docs)svcOk[d.id]=(d.data().items||[]).filter(i=>i&&esOtro(i.k)&&i.n);regOtros();mergeOfs();render()},()=>{});
   db.collection('ofertas').limit(1000).onSnapshot(s=>{ofsRaw=s.docs.map(d=>({...d.data(),_id:d.id}));mergeOfs();if(!s.metadata.fromCache){clearTimeout(t);$('status').hidden=true}render();maybeWelcome()},()=>{clearTimeout(t);$('status').hidden=false;$('status').textContent='No se pudieron cargar los servicios en este momento.'});
   db.collection('pedidos').limit(1000).onSnapshot(s=>{pes=s.docs.flatMap(d=>(d.data().items||[]).filter(p=>p&&typeof p==='object').map(p=>({...p,_uid:d.id})));render()},()=>{});
@@ -1514,9 +1552,11 @@ render();
   if(me){db.doc('prefs/'+me).onSnapshot(d=>{blk=(dat(d)||{}).blk||[];render()},()=>{});
     db.doc('privado/'+me).onSnapshot(d=>{myPriv=dat(d);render()},()=>{});
     for(const f of ['cli','prov'])db.collection('chats').where(f,'==',me).onSnapshot(s=>{for(const k in chats)if(chats[k][f]===me)delete chats[k];for(const d of s.docs)chats[d.id]=d.data();render()},()=>{})}
+  if(me)db.doc('pedidoPend/'+me).onSnapshot(s=>{miPedPend=(s.exists&&s.data().items)||[];drawPedPend()},()=>{});
   if(me)db.doc('servicioPend/'+me).onSnapshot(s=>{miPend=(s.exists&&s.data().items)||[];if($('oOtro'))drawOtro()},()=>{});
   if(owner){db.collection('reportes').limit(500).onSnapshot(s=>{reps=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{});
     db.collection('avisosAdmin').orderBy('f','desc').limit(300).onSnapshot(s=>{avisos=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{});
+    db.collection('visitas').limit(400).onSnapshot(s=>{visitasAdm={};for(const d of s.docs)visitasAdm[d.id]=+d.data().n||0;render()},()=>{});
     db.collection('pagos').limit(2000).onSnapshot(s=>{pagosAdm=s.docs.map(d=>({...d.data(),_id:d.id}));render()},()=>{})}
 })();
 }
