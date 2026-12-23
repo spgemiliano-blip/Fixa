@@ -1,4 +1,8 @@
 {
   "functions": { "source": "functions" },
-  "firestore": { "rules": "firestore.rules" }
+  "firestore": { "rules": "firestore.rules" },
+  "hosting": {
+    "public": "auth-host",
+    "ignore": ["firebase.json", "**/.*"]
+  }
 }
