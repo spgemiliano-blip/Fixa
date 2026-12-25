@@ -1197,7 +1197,7 @@ let codV={},codMsg={};
 const fnc=n=>firebase.app().functions('us-central1').httpsCallable(n);
 /* Visitas: se cuenta una por navegador al día (sin datos personales) */
 /* De dónde llega la gente: el link del anuncio (utm_source) o la página que trajo a la persona. Sin datos personales. */
-const FUENTES={instagram:'Instagram',facebook:'Facebook',tiktok:'TikTok',google:'Google',whatsapp:'WhatsApp',x:'X',youtube:'YouTube',directo:'Directo'};
+const FUENTES={meta:'Anuncios de Meta',instagram:'Instagram',facebook:'Facebook',tiktok:'TikTok',google:'Google',whatsapp:'WhatsApp',x:'X',youtube:'YouTube',directo:'Directo'};
 const fuenteLbl=s=>FUENTES[s]||s||'Directo';
 function fuenteVisita(){try{const q=new URLSearchParams(location.search),lim=(v,n)=>String(v||'').toLowerCase().replace(/[^a-z0-9.-]/g,'').slice(0,n);
   let s=lim(q.get('utm_source'),30),c=lim(q.get('utm_campaign')||'',20)+(q.get('utm_content')?'-'+lim(q.get('utm_content'),18):'');

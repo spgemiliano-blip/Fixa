@@ -1014,7 +1014,7 @@ exports.avisoEvidencias = onDocumentWritten("evidencias/{id}", async (ev) => {
 });
 
 /* De dónde llegó cada persona (Instagram, TikTok, un anuncio…), para saber dónde promocionar */
-const FUENTES = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", google: "Google", whatsapp: "WhatsApp", x: "X", youtube: "YouTube", directo: "entró directo" };
+const FUENTES = { meta: "Anuncios de Meta", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", google: "Google", whatsapp: "WhatsApp", x: "X", youtube: "YouTube", directo: "entró directo" };
 async function origenDe(uid) {
   try { const d = await db.doc("origen/" + uid).get(); if (!d.exists) return null; const o = d.data();
     const s = String(o.s || "directo"), c = String(o.c || "");
