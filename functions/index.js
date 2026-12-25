@@ -820,7 +820,7 @@ exports.eliminarCuenta = onCall({ timeoutSeconds: 120 }, async (req) => {
   if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
   await avisarAdmin("cuenta", "🗑️", "Cuenta eliminada: " + (await nombreAdm(uid)), "La persona borró su cuenta y sus datos.", uid);
   const docs = ["trabajos", "resp", "ofertas", "pedidos", "resenas", "verif", "bolsa", "prefs", "privado", "codigos", "reportes",
-    "bandeja", "miresp", "stats", "verificaciones", "fixyUso", "sanciones", "fotos", "fotoIntentos", "insignias", "servicioPend", "serviciosOk", "pedidoPend"].map((c) => db.doc(c + "/" + uid));
+    "bandeja", "miresp", "stats", "verificaciones", "fixyUso", "sanciones", "fotos", "fotoIntentos", "insignias", "servicioPend", "serviciosOk", "pedidoPend", "origen"].map((c) => db.doc(c + "/" + uid));
   const qs = [db.collection("chats").where("cli", "==", uid), db.collection("chats").where("prov", "==", uid),
     db.collection("evidencias").where("cli", "==", uid), db.collection("evidencias").where("prov", "==", uid),
     db.collection("feed").where("uid", "==", uid)];
@@ -994,7 +994,7 @@ exports.avisoReportes = onDocumentWritten("reportes/{uid}", async (ev) => {
 exports.avisoVerificaciones = onDocumentWritten("verificaciones/{uid}", async (ev) => {
   if (!ev.data.after.exists) return;
   const a = ev.data.after.data(), b = ev.data.before.exists ? ev.data.before.data() : {};
-  if (a.verificado === true && b.verificado !== true) return avisarAdmin("seguridad", "✅", `Nuevo verificado: ${a.nombre || await nombreAdm(ev.params.uid)}`, "Pasó la verificación con su cédula en Didit.", ev.params.uid);
+  if (a.verificado === true && b.verificado !== true) { const o = await origenDe(ev.params.uid); return avisarAdmin("seguridad", "✅", `Nuevo verificado: ${a.nombre || await nombreAdm(ev.params.uid)}`, "Pasó la verificación con su cédula en Didit." + (o ? "\n" + o.txt : ""), ev.params.uid, o ? { fuente: o.s, camp: o.c } : {}); }
   if (a.estado === "Declined" && b.estado !== "Declined") return avisarAdmin("seguridad", "⚠️", `Verificación rechazada: ${await nombreAdm(ev.params.uid)}`, "Didit no aprobó su cédula o su cara. Puede ser un intento de suplantación.", ev.params.uid);
 });
 
@@ -1013,10 +1013,23 @@ exports.avisoEvidencias = onDocumentWritten("evidencias/{id}", async (ev) => {
     return avisarAdmin("queja", "👎", `Cliente dice que el trabajo NO quedó bien`, `${await nombreAdm(a.cli)} sobre el trabajo de ${await nombreAdm(a.prov)}${a.cliMot ? ": " + a.cliMot : "."}`, a.cli);
 });
 
+/* De dónde llegó cada persona (Instagram, TikTok, un anuncio…), para saber dónde promocionar */
+const FUENTES = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", google: "Google", whatsapp: "WhatsApp", x: "X", youtube: "YouTube", directo: "entró directo" };
+async function origenDe(uid) {
+  try { const d = await db.doc("origen/" + uid).get(); if (!d.exists) return null; const o = d.data();
+    const s = String(o.s || "directo"), c = String(o.c || "");
+    return { s, c, txt: s === "directo" ? "Entró directo (link sin origen)" : `Llegó desde ${FUENTES[s] || s}${c ? " (anuncio " + c + ")" : ""}` };
+  } catch (e) { return null; }
+}
+exports.avisoOrigen = onDocumentWritten("origen/{uid}", async (ev) => {
+  if (ev.data.before.exists || !ev.data.after.exists) return;
+  const o = await origenDe(ev.params.uid);
+  return avisarAdmin("cuenta", "👋", `Nueva cuenta: ${await nombreAdm(ev.params.uid)}`, o ? o.txt : "", ev.params.uid, o ? { fuente: o.s, camp: o.c } : {});
+});
 exports.avisoPerfiles = onDocumentWritten("ofertas/{uid}", async (ev) => {
   if (ev.data.before.exists || !ev.data.after.exists) return;
-  const d = ev.data.after.data();
-  return avisarAdmin("cuenta", "🧰", `Nuevo vecino ofreciendo servicios: ${d.nombre || ""}`, `${d.comuna || ""}${d.region ? ", " + d.region : ""} · ${(d.servicios || []).map((x) => x && x.cat).filter(Boolean).join(", ")}`, ev.params.uid);
+  const d = ev.data.after.data(), o = await origenDe(ev.params.uid);
+  return avisarAdmin("cuenta", "🧰", `Nuevo vecino ofreciendo servicios: ${d.nombre || ""}`, `${d.comuna || ""}${d.region ? ", " + d.region : ""} · ${(d.servicios || []).map((x) => x && x.cat).filter(Boolean).join(", ")}${o ? "\n" + o.txt : ""}`, ev.params.uid, o ? { fuente: o.s, camp: o.c } : {});
 });
 
 /* ===== Servicios "Otro" =====

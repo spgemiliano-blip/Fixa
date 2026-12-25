@@ -188,6 +188,20 @@ service cloud.firestore {
       allow create: if dia.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$') && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
       allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
     }
+    // Visitas por día y origen (Instagram, TikTok…): cualquiera suma 1, solo el administrador lo lee
+    match /fuentes/{id} {
+      allow read: if isAdmin();
+      allow create: if id.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}_[a-z0-9.-]{1,30}$') && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
+    }
+    // De dónde llegó cada cuenta: se escribe una vez al entrar, solo lo lee el administrador
+    match /origen/{uid} {
+      allow read: if isAdmin();
+      allow create: if isMe(uid) && request.resource.data.keys().hasOnly(['s','c','f'])
+        && request.resource.data.s is string && request.resource.data.s.matches('^[a-z0-9.-]{1,30}$')
+        && request.resource.data.c is string && request.resource.data.c.size() <= 40
+        && request.resource.data.f == request.time;
+    }
     // Bandeja del administrador: solo la lee el administrador; él solo puede marcar avisos como leídos o borrarlos
     match /avisosAdmin/{id} {
       allow read, delete: if isAdmin();
