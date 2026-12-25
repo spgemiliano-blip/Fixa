@@ -1213,8 +1213,8 @@ function contarVisita(){try{const d=today().slice(0,10);if(localStorage.getItem(
   db.doc('visitas/'+d).set({n:firebase.firestore.FieldValue.increment(1)},{merge:true}).catch(()=>{});
   db.doc('fuentes/'+d+'_'+FUENTE_HOY.s).set({n:firebase.firestore.FieldValue.increment(1)},{merge:true}).catch(()=>{})}catch(e){}}
 /* Una vez por cuenta: guarda de dónde llegó (solo lo ve el administrador) */
-function guardarOrigen(){try{if(!me||localStorage.getItem('fx-orig-'+me))return;localStorage.setItem('fx-orig-'+me,'1');const o=fuenteGuardada();
-  db.doc('origen/'+me).set({s:o.s,c:o.c||'',f:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{})}catch(e){}}
+function guardarOrigen(){try{const k='fx-orig-'+me,v=me&&localStorage.getItem(k),d=today().slice(0,10);if(!me||v==='1'||v===d)return;const o=fuenteGuardada();
+  db.doc('origen/'+me).set({s:o.s,c:o.c||'',f:firebase.firestore.FieldValue.serverTimestamp()}).then(()=>localStorage.setItem(k,'1')).catch(()=>localStorage.setItem(k,d))}catch(e){}}
 /* Al cerrar el teclado en iPhone/iPad, Safari deja la página corrida hacia arriba: se devuelve a su lugar */
 (()=>{const esCampo=e=>e&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName);
   const volver=()=>setTimeout(()=>{if(!esCampo(document.activeElement)&&(window.scrollY||document.documentElement.scrollTop))window.scrollTo(0,0)},120);
