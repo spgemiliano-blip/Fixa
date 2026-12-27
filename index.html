@@ -303,7 +303,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
         <div class="rowb" style="margin-top:6px;flex-wrap:wrap;align-items:center"><button type="button" class="btn alt" id="oSms" style="font-size:14px">📲 Enviar código por SMS</button><small id="oTelSt" style="color:var(--mut);font-weight:600"></small></div>
         <div id="oCodRow" class="rowb" style="margin-top:6px" hidden><input id="oCod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Código de 6 números" style="flex:1"><button type="button" class="btn" id="oCodOk" style="font-size:14px">Verificar</button></div></div>
       <div class="two loc2"><label>Región<select id="oReg" required></select></label><label>Comuna<select id="oCom" required></select></label></div>
-      <div><b style="font-size:13px">Servicios y precio desde</b><div class="svc" id="oSvc" style="margin-top:6px"></div></div>
+      <div><b style="font-size:13px">Servicios y precio desde</b><small id="oSvcNota" style="display:block;color:var(--mut);font-weight:500;margin-top:2px"></small><div class="svc" id="oSvc" style="margin-top:6px"></div></div>
       <div id="oOtro"></div>
       <div><b style="font-size:13px">Otras comunas que cubres</b><div class="cov" id="oCov" style="margin-top:6px"></div></div>
       <div><b style="font-size:13px">Fotos de tus trabajos o productos (hasta 4)</b><div class="ph" id="oPh" style="margin:6px 0"></div><input type="file" id="oFile" accept="image/jpeg,image/png,image/webp" multiple style="font-size:14px"></div>
@@ -358,6 +358,12 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 .cin input{flex:1;min-height:48px;border:1.5px solid var(--line);border-radius:999px;padding:0 16px;background:var(--app);font-size:16px}
 .cin button{width:48px;height:48px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center}
 .res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.svr{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px 12px;align-items:center;font-size:14.5px}
+.svr .th{width:44px;height:44px;border-radius:13px}.svr .th svg{width:26px;height:26px}
+.svr small{display:block;color:var(--mut);font-weight:600;font-size:13px}
+.svx{min-height:40px;padding:0 13px;font-size:13.5px;border-radius:13px;background:light-dark(#fdecea,#3a1f1c);color:light-dark(#b3261e,#ffb4ab)}
+.svq{grid-column:1/-1;background:light-dark(#fff5f3,#2a1a18);border-radius:14px;padding:12px;display:grid;gap:10px;font-size:14px}
+.svs{flex:1;background:#c62828}
 </style>
 <button class="fab" data-act="bot" aria-label="Abrir Fixy, el asistente"><span class="av"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="5" fill="#0c1511"/><circle cx="9.5" cy="13" r="1.6" fill="#d4f75c"/><circle cx="14.5" cy="13" r="1.6" fill="#d4f75c"/><path d="M12 7V4" stroke="#0c1511" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.5" r="1.5" fill="#0c1511"/></svg></span>Fixy</button>
 <div class="chat" id="chat" role="dialog" aria-modal="true" aria-label="Asistente Fixy">
@@ -467,7 +473,8 @@ let _uc=null,_ucT=null,_ucR=null;
 const usados=id=>{if(_ucT!==tbRaw||_ucR!==rsp){_uc={};for(const j of jobs())if(j.estado!=='cancelado'&&(j.estado==='confirmado'||j.pe==='terminado'||j.pe==='aceptado'))_uc[j.prov]=(_uc[j.prov]||0)+1;_ucT=tbRaw;_ucR=rsp}return Math.max(_uc[id]||0,+((stats[id]||{}).aceptados)||0)};
 const tieneFoto=u=>!!fotosP[u]||!!fotoOk[u];
 const enPausa=id=>+((stats[id]||{}).pausa||0)>Date.now(); /* suspendido unos días por no llegar a un servicio */
-const visible=o=>!!o&&(o.ejemplo||(tieneFoto(o._id)&&!enPausa(o._id)&&(conPlan(o)||usados(o._id)<GRATIS)));
+const conServ=o=>(o.servicios||[]).some(s=>s&&CAT[s.cat]);
+const visible=o=>!!o&&(o.ejemplo||(conServ(o)&&tieneFoto(o._id)&&!enPausa(o._id)&&(conPlan(o)||usados(o._id)<GRATIS)));
 const cara=(u,px)=>okImg(fotosP[u])?`<img class="cara" src="${fotosP[u]}" alt="" width="${px}" height="${px}" style="width:${px}px;height:${px}px">`:'';
 const planBox=o=>{const pr=isOn(o,'pro'),ds=isOn(o,'dst'),u=usados(o._id),q=Math.max(0,GRATIS-u);
   const t=ds?'Fix Top':pr?'Fix Activo':q?'Prueba gratis':'Perfil oculto';
@@ -510,7 +517,7 @@ function render(){
   document.querySelectorAll('.locTxt').forEach(s=>s.textContent=where);
   $('cats').innerHTML=[...CATS,...(ofs.some(o=>visible(o)&&(o.servicios||[]).some(s=>esOtro(s.cat)))||f.cat==='otro'?[CAT.otro]:[])].map(c=>`<button class="cat" data-k="${c.k}" aria-pressed="${f.cat===c.k}"><span class="ic" style="${f.cat===c.k?'':'background:'+c.b}">${ico(c)}</span>${esc(c.s)}</button>`).join('');
   const q=norm(f.q.trim());
-  const r=ofs.filter(o=>!blk.includes(o._id)&&(o._id===me||visible(o))&&(!f.reg||o.region===f.reg)&&(!f.com||o.comuna===f.com||(o.cobertura||[]).includes(f.com))&&(!f.cat||(o.servicios||[]).some(s=>s.cat===f.cat||(f.cat==='otro'&&esOtro(s.cat))))&&(!q||norm([o.nombre,o.descripcion,o.comuna,o.region,...(o.cobertura||[]),...(o.servicios||[]).map(s=>CAT[s.cat]?.n)].join(' ')).includes(q)))
+  const r=ofs.filter(o=>!blk.includes(o._id)&&(visible(o)||(o._id===me&&conServ(o)))&&(!f.reg||o.region===f.reg)&&(!f.com||o.comuna===f.com||(o.cobertura||[]).includes(f.com))&&(!f.cat||(o.servicios||[]).some(s=>s.cat===f.cat||(f.cat==='otro'&&esOtro(s.cat))))&&(!q||norm([o.nombre,o.descripcion,o.comuna,o.region,...(o.cobertura||[]),...(o.servicios||[]).map(s=>CAT[s.cat]?.n)].join(' ')).includes(q)))
    .sort((a,b)=>(!!a.ejemplo-!!b.ejemplo)||(isOn(b,'dst')-isOn(a,'dst'))||(isOn(b,'pro')-isOn(a,'pro'))||(isVer(b._id)-isVer(a._id))||((f.com&&b.comuna===f.com)-(f.com&&a.comuna===f.com))||((avg(b._id)?.a||0)-(avg(a._id)?.a||0))||String(b.actualizado||'').localeCompare(String(a.actualizado||'')));
   $('hTitle').textContent=f.cat?CAT[f.cat].n:'Cerca de ti';$('hCount').textContent=r.length+(r.length===1?' vecino':' vecinos');
   $('list').innerHTML=r.length?r.map(pcard).join(''):`<div class="empty"><b>Aún no hay prestadores disponibles</b>Todavía no hay personas que ofrezcan este servicio en ${esc(where)}. Intenta con otra comuna u ofrece tus servicios.<br><br><button class="btn" data-act="offer">Ofrecer mis servicios</button></div>`;
@@ -518,7 +525,7 @@ function render(){
   $('rTitle').textContent='En '+where;$('rCount').textContent=rq.length+(rq.length===1?' pedido':' pedidos');
   $('rList').innerHTML=rq.length?rq.map(rcard).join(''):`<div class="empty"><b>Sin pedidos por ahora</b>No hay pedidos en ${esc(where)}. ¿Necesitas algo? Publica el tuyo.</div>`;
   const mine=ofs.find(o=>o._id===me),av=mine&&avg(me);
-  $('meBox').innerHTML=!me?'':mine?`${tieneFoto(me)?'':`<div class="note" style="margin-bottom:10px"><b>Tu perfil no aparece en las búsquedas.</b> Sube tu foto de perfil para que los clientes te encuentren.<button class="btn full" style="margin-top:8px" data-act="foto">📷 Subir mi foto</button></div>`}${pcard(mine)}<button class="btn alt full" style="margin-top:10px" data-act="hor">🕒 Mis horarios: ${esc(mine.horario?hTxt(mine.horario):'sin definir, toca para configurar')}</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div class="rq"><small style="color:var(--mut)">Calificación</small><b style="font-size:22px">${av?av.a.toFixed(1)+' ★':'—'}</b></div><div class="rq"><small style="color:var(--mut)">Reseñas</small><b style="font-size:22px">${av?av.n:0}</b></div></div><button class="btn alt full" style="margin-top:10px" data-act="offer">Editar mi perfil</button>`:`<div class="empty"><b>¿Haces trabajos en casas?</b>Crea tu perfil gratis con fotos, precios y comunas.<br><br><button class="btn" data-act="offer">Crear mi perfil</button></div>`;
+  $('meBox').innerHTML=!me?'':mine?`${tieneFoto(me)?'':`<div class="note" style="margin-bottom:10px"><b>Tu perfil no aparece en las búsquedas.</b> Sube tu foto de perfil para que los clientes te encuentren.<button class="btn full" style="margin-top:8px" data-act="foto">📷 Subir mi foto</button></div>`}${pcard(mine)}${misServ(mine)}<button class="btn alt full" style="margin-top:10px" data-act="hor">🕒 Mis horarios: ${esc(mine.horario?hTxt(mine.horario):'sin definir, toca para configurar')}</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div class="rq"><small style="color:var(--mut)">Calificación</small><b style="font-size:22px">${av?av.a.toFixed(1)+' ★':'—'}</b></div><div class="rq"><small style="color:var(--mut)">Reseñas</small><b style="font-size:22px">${av?av.n:0}</b></div></div><button class="btn alt full" style="margin-top:10px" data-act="offer">Editar mi perfil</button>`:`<div class="empty"><b>¿Haces trabajos en casas?</b>Crea tu perfil gratis con fotos, precios y comunas.<br><br><button class="btn" data-act="offer">Crear mi perfil</button></div>`;
   $('mePlan').innerHTML=mine?planBox(mine):'<div class="empty" style="padding:18px">Crea tu perfil para ver los planes Fix.</div>';
   if($('ov').classList.contains('on')&&!$('plan').hidden)drawPlan();
   renderRes();
@@ -534,6 +541,29 @@ function pcard(o){
   <span class="meta">${o.ejemplo?'':fxb(o._id)}${av?`<span class="st">★ ${av.a.toFixed(1)} <i>(${av.n})</i></span>·`:'<span>Nuevo</span>·'}<span>${esc(o.comuna)}</span></span>
   <span class="meta">${esc((o.servicios||[]).map(s=>CAT[s.cat]?.s).filter(Boolean).join(' · '))}</span>
   ${mp?`<span class="price">desde ${esc(clp(mp))}</span>`:''}</span></button>`;
+}
+/* Mis servicios: quien ofrece servicios puede borrar uno y deja de aparecer en las búsquedas de ese servicio */
+let msK=null,msBusy=false,msErr='';
+function misServ(o){
+  const L=(o.servicios||[]).filter(s=>s&&CAT[s.cat]);
+  if(!L.length)return `<div class="note" style="margin:10px 0 0"><b>Tu perfil no aparece en las búsquedas.</b> No tienes ningún servicio. Agrega uno para que los clientes te encuentren.<button class="btn full" style="margin-top:8px" data-act="offer">＋ Agregar un servicio</button></div>`;
+  return `<div class="sbox" id="misServ" style="margin-top:10px"><b>Mis servicios</b>${L.map(s=>{const c=CAT[s.cat],q=msK===s.cat;
+    return `<div class="svr"><span class="th" style="background:${c.b}">${ico(c)}</span><span style="min-width:0"><b>${esc(c.n)}</b><small>${+s.precio>0?'desde '+esc(clp(+s.precio)):'Sin precio'}</small></span>${q?'':`<button class="btn svx" data-act="msdel" data-k="${esc(s.cat)}" aria-label="Borrar ${esc(c.n)}">🗑️ Borrar</button>`}
+    ${q?`<div class="svq"><span>${L.length===1?`<b>Es tu único servicio.</b> Si lo borras, tu perfil deja de aparecer en las búsquedas hasta que agregues otro.`:`¿Borrar <b>${esc(c.n)}</b>? Los clientes ya no te verán en este servicio.`} Puedes volver a agregarlo cuando quieras.</span>${msErr?`<span class="err">${esc(msErr)}</span>`:''}<div class="rowb"><button class="btn svs" data-act="mssi" data-k="${esc(s.cat)}"${msBusy?' disabled':''}>${msBusy?'Borrando…':'Sí, borrar'}</button><button class="btn alt" style="flex:1" data-act="msno"${msBusy?' disabled':''}>Cancelar</button></div></div>`:''}</div>`}).join('')}
+    <small style="color:var(--mut)">Para cambiar precios o agregar servicios, toca "Editar mi perfil".</small></div>`;
+}
+async function borrarServicio(k){
+  if(banGate()||!db||!me||msBusy)return;
+  const raw=ofsRaw.find(x=>x._id===me);if(!raw)return;
+  msBusy=true;msErr='';render();
+  try{
+    if(esOtro(k))await fnc('quitarServicio')({k});
+    else{const vnm=typeof didv[me]==='string'?didv[me]:'',upd={servicios:(raw.servicios||[]).filter(s=>s&&s.cat!==k)};
+      if(vnm&&vnm!==raw.nombre)upd.nombre=vnm;
+      await db.doc('ofertas/'+me).update(upd)}
+    msK=null}
+  catch(x){console.warn('borrar servicio',x);msErr='No se pudo borrar. Revisa tu conexión e intenta de nuevo.'}
+  msBusy=false;render();
 }
 function rcard(p){
   const c=CAT[p.cat]||CATS[0],mine=p._uid===me,k=p._uid+'~'+p.id;
@@ -625,6 +655,7 @@ function openOffer(){
   drawOtro();
   for(const c of CATS){const s=(o.servicios||[]).find(x=>x.cat===c.k);document.querySelector(`#oSvc input[value="${c.k}"]`).checked=!!s||(!o.nombre&&f.cat===c.k);document.querySelector(`[data-p="${c.k}"]`).value=s&&s.precio?s.precio:''}
   $('oDes').value=o.descripcion||'';$('oDis').value=o.disponibilidad||'';fotos=(o.fotos||[]).filter(okImg).slice(0,4);drawPh();
+  $('oSvcNota').textContent=o.nombre?'Para dejar de ofrecer un servicio, desmárcalo y toca "Guardar cambios".':'';
   $('oDel').hidden=!o.nombre;$('oTitle').textContent=o.nombre?'Edita tu perfil':'Ofrece tus servicios';$('oOk').textContent=o.nombre?'Guardar cambios':'Publicar perfil';
   $('oCodRow').hidden=true;$('oCod').value='';smsVid=null;if(!$('oTel').value&&fa.currentUser&&fa.currentUser.phoneNumber)$('oTel').value=fa.currentUser.phoneNumber;drawTelSt();
   openSh('offer');
@@ -1487,6 +1518,9 @@ document.addEventListener('click',async e=>{
   else if(a==='queja')openRep('app','fixa','La app Fixa');
   else if(a==='otroe')enviarOtro(b);
   else if(a==='otroq'){if(confirm('¿Quitar este servicio de tu perfil?'))fnc('quitarServicio')({k:b.dataset.k}).catch(()=>{})}
+  else if(a==='msdel'){msK=b.dataset.k;msErr='';render()}
+  else if(a==='msno'){if(!msBusy){msK=null;msErr='';render()}}
+  else if(a==='mssi')borrarServicio(b.dataset.k);
   else if((a==='svok'||a==='svno'||a==='svban')&&owner){const ok=a==='svok';let motivo='';
     if(!ok){motivo=prompt('¿Por qué no se aprueba? (lo verá la persona)','No cumple las reglas de Fixa.');if(motivo===null)return}
     if(a==='svban'&&!confirm('Esto rechaza el servicio y suma una falta a la persona (suspensión de 7 días). ¿Seguir?'))return;
