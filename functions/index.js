@@ -577,8 +577,9 @@ async function contar(prov) {
   const items = (b.exists && b.data().items) || {}, t = (r.exists && r.data().t) || {}, hoy = hoyCL();
   let aceptados = 0, hechos = 0; const ocupado = [];
   for (const [k, j] of Object.entries(items)) {
-    if (!j || j.estado === "cancelado") continue;
+    if (!j) continue;
     const e = (t[k] || {}).e || "";
+    if (j.estado === "cancelado") { if (e === "aceptado" && j.canc === "inasistencia") aceptados++; continue; } // no llegó: igual cuenta como trabajo usado
     if (e === "aceptado" || e === "terminado") aceptados++;
     if (e === "terminado") hechos++;
     if (j.estado === "activo" && e !== "rechazado" && e !== "terminado" && /^\d{4}-\d{2}-\d{2}$/.test(j.fecha || "") && j.fecha >= hoy && j.hora)
@@ -589,7 +590,10 @@ async function contar(prov) {
 async function recalcularStats(prov) {
   const c = await contar(prov);
   const ll = await db.collection("chats").where("prov", "==", prov).where("llegada", "==", true).count().get();
-  await db.doc("stats/" + prov).set({ ...c, llegadas: ll.data().count, act: FV.serverTimestamp() });
+  // pausa: hasta cuándo su perfil no aparece en las búsquedas (solo por no llegar a un servicio)
+  const sc = await db.doc("sanciones/" + prov).get(), sd = sc.exists ? sc.data() : {};
+  const hasta = sd.motivo === "inasistencia" && sd.hasta && typeof sd.hasta.toMillis === "function" ? sd.hasta.toMillis() : 0;
+  await db.doc("stats/" + prov).set({ ...c, llegadas: ll.data().count, act: FV.serverTimestamp(), ...(hasta > Date.now() ? { pausa: hasta } : {}) });
 }
 
 // El cliente pide, cambia o cancela: se copia a la bandeja de cada vecino
@@ -662,7 +666,7 @@ exports.responderTrabajo = onCall(async (req) => {
   const j = ((tb.exists && tb.data().items) || []).find((x) => x && x.id === id);
   if (!j || j.prov !== uid || cli === uid) throw new HttpsError("permission-denied", "Este trabajo no es tuyo.");
   if (j.estado !== "activo") throw new HttpsError("failed-precondition", "Este trabajo ya no está activo.");
-  if (await estaSuspendido(uid)) throw new HttpsError("permission-denied", "Tu cuenta está suspendida por usar insultos.");
+  if (await estaSuspendido(uid)) throw new HttpsError("permission-denied", "Tu cuenta está suspendida por ahora. Puedes ver hasta cuándo al abrir Fixa.");
   const ref = db.doc("resp/" + uid), r = await ref.get();
   const e = (((r.exists && r.data().t) || {})[key] || {}).e || "";
   let nuevo;
@@ -688,8 +692,73 @@ exports.responderTrabajo = onCall(async (req) => {
     if (!(evd.exists && evd.data().prov === uid)) throw new HttpsError("failed-precondition", "Sube las fotos del antes y el después.", { motivo: "fotos" });
     nuevo = "terminado";
   }
-  await ref.set({ t: { [key]: { e: nuevo, f: horaChile(new Date()) } } }, { merge: true });
+  // Al aceptar se guarda el día y la hora acordados: así nadie los puede cambiar después para acusar a un vecino de no llegar
+  await ref.set({ t: { [key]: { e: nuevo, f: horaChile(new Date()), ...(nuevo === "aceptado" ? { fe: String(j.fecha || ""), ho: String(j.hora || "") } : {}) } } }, { merge: true });
   return { ok: true, e: nuevo };
+});
+
+/* ===== ¿Llegó el vecino? =====
+   Una hora después de la hora acordada (y hasta 7 días después), el cliente que pidió el servicio dice si el vecino llegó.
+   Si no llegó, el vecino queda suspendido FALTA_DIAS días y el administrador recibe un aviso para revisarlo.
+   La respuesta se guarda una sola vez en asistencias/{key}, que nadie puede leer ni cambiar desde la app. */
+const FALTA_DIAS = 3, FALTA_ESPERA_MIN = 60, FALTA_PLAZO_DIAS = 7;
+function finServicio(fecha, hora) { // minutos en hora de Chile, o null si el servicio no tiene día y hora
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || "") || !/^\d{1,2}:\d{2}$/.test(hora || "")) return null;
+  const [h, m] = hora.split(":").map(Number);
+  return Date.UTC(+fecha.slice(0, 4), +fecha.slice(5, 7) - 1, +fecha.slice(8, 10), h, m) / 60000 + FALTA_ESPERA_MIN;
+}
+exports.confirmarAsistencia = onCall(async (req) => {
+  const uid = req.auth && req.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Inicia sesión.");
+  if (correoPendiente(req)) throw new HttpsError("permission-denied", "Confirma tu correo para continuar.");
+  const key = String((req.data || {}).key || ""), llego = (req.data || {}).llego;
+  if (typeof llego !== "boolean") throw new HttpsError("invalid-argument", "Respuesta no válida.");
+  const { cli, id, j } = await trabajoDe(key, uid);
+  if (uid !== cli || j.prov === cli) throw new HttpsError("permission-denied", "Solo responde quien pidió el servicio.");
+  if (await estaSuspendido(uid)) throw new HttpsError("permission-denied", "Tu cuenta está suspendida.");
+  const prov = j.prov, r = await db.doc("resp/" + prov).get(), ac = ((r.exists && r.data().t) || {})[key] || {};
+  const fin = finServicio(ac.fe || j.fecha, ac.ho || j.hora), ahora = Date.parse(horaChile(new Date()).replace(" ", "T") + ":00Z") / 60000;
+  if (fin === null) throw new HttpsError("failed-precondition", "Este servicio no tiene día y hora.");
+  if (ahora < fin) throw new HttpsError("failed-precondition", "Podrás responder una hora después de la hora acordada.");
+  if (ahora > fin + FALTA_PLAZO_DIAS * 1440) throw new HttpsError("failed-precondition", "Ya pasó el plazo para responder. Usa Reportar un problema.");
+  if (!llego && ac.e === "terminado") throw new HttpsError("failed-precondition", "Este trabajo ya está terminado. Usa Reportar un problema.");
+  const aref = db.doc("asistencias/" + key), tref = db.doc("trabajos/" + cli), sref = db.doc("sanciones/" + prov), cref = db.doc("chats/" + key);
+  const res = await db.runTransaction(async (t) => {
+    const [a, tb, sc, ch] = await Promise.all([t.get(aref), t.get(tref), t.get(sref), t.get(cref)]);
+    if (a.exists) return { ya: true };
+    if (!llego && (j.llegada || (ch.exists && ch.data().llegada === true)))
+      throw new HttpsError("failed-precondition", "Su llegada ya quedó verificada con el código. Si algo salió mal, usa Reportar un problema.");
+    const s = sc.exists ? sc.data() : {}, previo = s.hasta && typeof s.hasta.toMillis === "function" ? s.hasta.toMillis() : 0;
+    const hasta = Date.now() + FALTA_DIAS * 864e5;
+    t.set(aref, { cli, prov, llego, f: FV.serverTimestamp() });
+    t.update(tref, { items: ((tb.exists && tb.data().items) || []).map((x) => x && x.id === id
+      ? { ...x, asist: llego ? "si" : "no", ...(llego ? {} : { estado: "cancelado", canc: "inasistencia" }) } : x) });
+    // Nunca acorta una suspensión que ya tenga ni suma a las 3 faltas por insultos
+    if (!llego && !s.eliminado && previo < hasta)
+      t.set(sref, { strikes: s.strikes || 0, eliminado: false, hasta: admin.firestore.Timestamp.fromMillis(hasta), motivo: "inasistencia", f: hoyCL(), servidor: true });
+    return { ya: false };
+  });
+  if (llego || res.ya) return { ok: true, ya: res.ya };
+  await recalcularStats(prov);
+  const [quien, cliente, delVecino, delCliente] = await Promise.all([nombreAdm(prov), nombreAdm(cli),
+    db.collection("asistencias").where("prov", "==", prov).where("llego", "==", false).count().get(),
+    db.collection("asistencias").where("cli", "==", cli).where("llego", "==", false).count().get()]);
+  await avisarAdmin("seguridad", "🚪", `${quien} no llegó a un servicio`,
+    `${cliente} dice que no llegó (${CATN[j.cat] || "servicio"}, ${j.cuando || ac.fe || j.fecha}). Quedó suspendido ${FALTA_DIAS} días.\nVeces que no ha llegado: ${delVecino.data().count}. Veces que este cliente ha dicho que no llegaron: ${delCliente.data().count}.\nSi fue un error, puedes levantar la suspensión.`,
+    prov, { faltaUid: prov });
+  return { ok: true };
+});
+
+// El administrador levanta una suspensión por no llegar (por ejemplo, si el cliente se equivocó)
+exports.levantarSuspension = onCall(async (req) => {
+  if (!req.auth || !(await esAdmin(req.auth.uid))) throw new HttpsError("permission-denied", "Solo el administrador.");
+  const uid = String((req.data || {}).uid || ""), aviso = String((req.data || {}).aviso || "");
+  if (!uid || uid.includes("/") || aviso.includes("/")) throw new HttpsError("invalid-argument", "Faltan datos.");
+  const ref = db.doc("sanciones/" + uid), s = await ref.get();
+  if (s.exists && s.data().motivo === "inasistencia" && !s.data().eliminado) await ref.update({ hasta: admin.firestore.Timestamp.fromMillis(Date.now()) });
+  await recalcularStats(uid);
+  if (aviso) await db.doc("avisosAdmin/" + aviso).update({ leido: true, levantada: true });
+  return { ok: true };
 });
 
 // Reseña: solo quien contrató, con llegada verificada y trabajo terminado
@@ -823,6 +892,7 @@ exports.eliminarCuenta = onCall({ timeoutSeconds: 120 }, async (req) => {
     "bandeja", "miresp", "stats", "verificaciones", "fixyUso", "sanciones", "fotos", "fotoIntentos", "insignias", "servicioPend", "serviciosOk", "pedidoPend", "origen"].map((c) => db.doc(c + "/" + uid));
   const qs = [db.collection("chats").where("cli", "==", uid), db.collection("chats").where("prov", "==", uid),
     db.collection("evidencias").where("cli", "==", uid), db.collection("evidencias").where("prov", "==", uid),
+    db.collection("asistencias").where("cli", "==", uid), db.collection("asistencias").where("prov", "==", uid),
     db.collection("feed").where("uid", "==", uid)];
   for (const q of qs) for (const d of (await q.get()).docs) docs.push(d.ref);
   const w = db.bulkWriter();
