@@ -355,6 +355,8 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--lime);outline-offse
 .bub.hfm{white-space:normal;display:grid;gap:10px;width:92%;max-width:420px}
 .hfr{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:8px;align-items:center;font-size:14px;font-weight:600}
 .hfr select{min-height:44px;width:100%;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--app);font-size:16px;font-weight:500}
+.hdl{display:flex;flex-wrap:wrap;gap:6px}.hdl button{min-width:48px;min-height:44px;border-radius:999px;border:1.5px solid var(--acc);background:var(--sf);color:var(--acc);font-weight:700;font-size:14px;padding:0 10px}
+.hdl button[aria-pressed="true"]{background:var(--acc);color:#fff}
 @keyframes pop{from{opacity:0;transform:translateY(6px)}}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:0 14px 10px}
 .chips button{flex:none;border:1.5px solid var(--acc);background:var(--sf);color:var(--acc);font-weight:700;border-radius:999px;min-height:42px;padding:0 14px;font-size:14px}
@@ -877,15 +879,35 @@ function openHorario(auto){
   const o=ofs.find(x=>x._id===me);if(!o||!db)return;
   msgs.innerHTML='';B.d={};$('chat').classList.add('on');$('chips').innerHTML='';
   bub(`Hola, ${o.nombre}. Soy Fixy, el asistente de Fixa.\nPara que los clientes puedan agendar horas de forma rápida y realista, indícame tu horario de atención.`+(o.horario?`\nAhora atiendes ${hTxtL(o,true)}.`:''),'bot');
+  pedirHorario(o,false);
+}
+/* Preguntas del horario. semanal = viene de la pregunta de cada lunes: si no cambia nada, el horario queda igual */
+function pedirHorario(o,semanal){
   const H={};
-  ask('¿Qué días trabajas?',[{l:'Lunes a viernes',v:[1,2,3,4,5]},{l:'Lunes a sábado',v:[1,2,3,4,5,6]},{l:'Todos los días',v:[0,1,2,3,4,5,6]},{l:'Solo fines de semana',v:[6,0]},{l:'Ahora no',v:null}],null,v=>{
-    if(!v){try{localStorage.setItem('fx-hor-skip',ymd(new Date()))}catch(e){}bub('Entendido. Te lo consultaré en otra ocasión. También puedes configurarlo en Mi cuenta → Mis horarios.','bot');return setTimeout(()=>$('cX').click(),1400)}
-    H.dias=v;
+  const horas=ds=>{H.dias=ds;
     ask('¿Desde qué hora puedes empezar?',['07:00','08:00','09:00','10:00','11:00','14:00'].map(x=>({l:x,v:x})),null,v=>{H.desde=v;
       ask('¿Hasta qué hora trabajas?',['12:00','13:00','15:00','17:00','18:00','19:00','20:00','21:00'].filter(x=>hm(x)>=hm(H.desde)+60).map(x=>({l:x,v:x})),null,v=>{H.hasta=v;
         const cs=comunasDe(o);if(cs.length<2)return guardarHor(H);
         const dos=cs.length===2;
-        ask(`Cubres ${cs.length} comunas: ${cs.slice(0,-1).join(', ')} y ${cs[cs.length-1]}. ¿Esos días atiendes en ${dos?'las dos':'todas'}?`,[{l:dos?'Sí, en las dos':'Sí, en todas',v:'todas'},{l:'No, depende del día',v:'dia'}],null,v=>v==='dia'?lugarForm(H,o):guardarHor(H))})})});
+        ask(`Cubres ${cs.length} comunas: ${cs.slice(0,-1).join(', ')} y ${cs[cs.length-1]}. ¿Esos días atiendes en ${dos?'las dos':'todas'}?`,[{l:dos?'Sí, en las dos':'Sí, en todas',v:'todas'},{l:'No, depende del día',v:'dia'}],null,v=>v==='dia'?lugarForm(H,o):guardarHor(H))})})};
+  ask('¿Qué días trabajas?',[{l:'Lunes a viernes',v:[1,2,3,4,5]},{l:'Lunes a sábado',v:[1,2,3,4,5,6]},{l:'Todos los días',v:[0,1,2,3,4,5,6]},{l:'Solo fines de semana',v:[6,0]},{l:'Elegir días',v:'elegir'},{l:semanal?'Dejarlo como está':'Ahora no',v:null}],null,v=>{
+    if(!v){if(semanal)bub('Listo, tu horario queda igual. Que tengas una buena semana.','bot');
+      else{try{localStorage.setItem('fx-hor-skip',ymd(new Date()))}catch(e){}bub('Entendido. Te lo consultaré en otra ocasión. También puedes configurarlo en Mi cuenta → Mis horarios.','bot')}
+      return setTimeout(()=>$('cX').click(),1400)}
+    if(v==='elegir')return diasForm(o,horas);
+    horas(v)});
+}
+/* Elegir días sueltos dentro del chat (por ejemplo lunes, miércoles y viernes) */
+function diasForm(o,next){
+  const sel=new Set(o.horario?hOf(o).dias.map(Number):[]),ty=bub('• • •','bot typing');
+  setTimeout(()=>{ty.remove();const el=document.createElement('div');el.className='bub bot hfm';msgs.appendChild(el);
+    el.innerHTML=`<b>Marca los días que trabajas</b><div class="hdl">${DORD.map(d=>`<button type="button" data-d="${d}" aria-pressed="${sel.has(d)}" aria-label="${DIASN[d]}">${cap(DIASN[d].slice(0,3))}</button>`).join('')}</div><small class="hde" style="color:#b3261e" hidden>Marca al menos un día.</small><button type="button" class="btn full" data-hf="ok">Listo</button>`;
+    msgs.scrollTop=msgs.scrollHeight;const er=el.querySelector('.hde');
+    el.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+      if(b.dataset.d!==undefined){const d=+b.dataset.d;sel.has(d)?sel.delete(d):sel.add(d);b.setAttribute('aria-pressed',String(sel.has(d)));er.hidden=true;return}
+      if(!sel.size){er.hidden=false;return}
+      el.querySelectorAll('button').forEach(x=>x.disabled=true);
+      const ds=DORD.filter(d=>sel.has(d));bub(cap(diasTxt(ds)),'me');next(ds)}},450);
 }
 /* Formulario dentro del chat: en qué comuna atiende cada día (agrupa lunes a viernes y fin de semana) */
 function lugarForm(H,o){
@@ -910,7 +932,7 @@ function lugarForm(H,o){
 }
 async function guardarHor(H){
   const w=bub('Guardando…','bot typing');
-  try{await db.doc('ofertas/'+me).update({horario:H});w.remove();
+  try{await db.doc('ofertas/'+me).update({horario:H});w.remove();marcarSemana();
     const o={...ofs.find(x=>x._id===me),horario:H};
     bub(`Horario guardado: atiendes ${hTxtL(o,true)}.\n${hayLugar(o)?'Los clientes de cada comuna solo verán horas en los días que atiendes ahí.':'Los clientes solo verán horas disponibles dentro de ese horario.'} Puedes modificarlo en Mi cuenta → Mis horarios.`,'bot');
     ask('¿Algo más?',[{l:'Cerrar',v:0}],null,()=>$('cX').click())}
@@ -918,10 +940,34 @@ async function guardarHor(H){
 }
 let horAsked=false;
 function maybeAskHor(){
-  if(horAsked||!me||!db)return;const o=ofs.find(x=>x._id===me);if(!o||o.ejemplo||o.horario)return;
+  if(horAsked||!me||!db)return;const o=ofs.find(x=>x._id===me);if(!o||o.ejemplo)return;
+  if(o.horario)return maybeLunes(o);
   let sk='';try{sk=localStorage.getItem('fx-hor-skip')||''}catch(e){}
   if(sk===ymd(new Date())||$('chat').classList.contains('on')||$('ov').classList.contains('on'))return;
   horAsked=true;setTimeout(()=>openHorario(true),900);
+}
+/* Cada semana Fixy le pregunta al trabajador si su horario sigue igual: el lunes, o la primera vez que entra esa semana.
+   Una sola vez por semana; si guarda su horario esa semana, ya no se le pregunta. */
+const semanaDe=d=>{const x=new Date(d);x.setHours(12,0,0,0);x.setDate(x.getDate()-(x.getDay()+6)%7);return ymd(x)};
+const marcarSemana=()=>{try{if(me)localStorage.setItem('fx-lun-'+me,semanaDe(new Date()))}catch(e){}};
+let lunAsked=false;
+function maybeLunes(o){
+  if(lunAsked||!o||!o.horario||!conServ(o)||isBanned())return;
+  let k='';try{k=localStorage.getItem('fx-lun-'+me)||''}catch(e){return}
+  if(k===semanaDe(new Date()))return;
+  if($('chat').classList.contains('on')||$('ov').classList.contains('on')||pagoAviso||volvioVer)return;
+  lunAsked=true;setTimeout(openLunes,900);
+}
+function openLunes(){
+  const o=ofs.find(x=>x._id===me);if(!o||!o.horario||isBanned())return;
+  if($('chat').classList.contains('on')||$('ov').classList.contains('on'))return;
+  marcarSemana();
+  msgs.innerHTML='';B.d={};AI.h=[];$('chat').classList.add('on');$('chips').innerHTML='';
+  const nom=(o.nombre||'').split(' ')[0];
+  bub(`Hola${nom?', '+nom:''}. ${new Date().getDay()===1?'Es lunes, así que te pregunto':'Te pregunto'} por tu horario de esta semana.\nAhora atiendes ${hTxtL(o,true)}.`,'bot');
+  ask('¿Sigue igual o necesitas cambiar algo?',[{l:'Sigue igual',v:'igual'},{l:'Cambiar mi horario',v:'cambiar'}],null,v=>{
+    if(v==='cambiar')return pedirHorario(o,true);
+    bub('Perfecto, tu horario sigue igual. Que tengas una buena semana.','bot');setTimeout(()=>$('cX').click(),1800)});
 }
 /* bienvenida: la primera vez, Fixy pregunta si la persona necesita un servicio o lo ofrece */
 let bienvAsked=false;
