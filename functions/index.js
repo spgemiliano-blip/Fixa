@@ -761,6 +761,33 @@ exports.levantarSuspension = onCall(async (req) => {
   return { ok: true };
 });
 
+/* Quién se ha unido: solo el administrador, y solo nombres.
+   Privacidad: nunca sale de aquí un correo, teléfono, documento ni identificador; solo el nombre y dos totales. */
+const nombreLimpio = (x) => { const n = String(x || "").replace(/\s+/g, " ").trim().slice(0, 60); return n.includes("@") ? "" : n; };
+exports.listaCuentas = onCall({ timeoutSeconds: 60 }, async (req) => {
+  if (!req.auth || !(await esAdmin(req.auth.uid))) throw new HttpsError("permission-denied", "Solo el administrador.");
+  const U = [];
+  let token;
+  do {
+    const r = await admin.auth().listUsers(1000, token);
+    for (const u of r.users) if (!u.disabled && (u.providerData || []).length) U.push(u);
+    token = r.pageToken;
+  } while (token && U.length < 20000);
+  // Mismo orden que nombreAdm: primero el nombre del perfil, después el de la verificación, después el de la cuenta
+  const N = {};
+  const [ins, ofe] = await Promise.all([db.collection("insignias").select("nombre").get(), db.collection("ofertas").select("nombre").get()]);
+  for (const d of ins.docs) { const n = nombreLimpio(d.get("nombre")); if (n) N[d.id] = n; }
+  for (const d of ofe.docs) { const n = nombreLimpio(d.get("nombre")); if (n) N[d.id] = n; }
+  const ms = (u) => Date.parse((u.metadata || {}).creationTime || "") || 0;
+  U.sort((a, b) => ms(b) - ms(a));
+  const hace7 = Date.now() - 7 * 864e5;
+  return {
+    total: U.length,
+    semana: U.filter((u) => ms(u) >= hace7).length,
+    nombres: U.slice(0, 3000).map((u) => N[u.uid] || nombreLimpio(u.displayName))
+  };
+});
+
 // Reseña: solo quien contrató, con llegada verificada y trabajo terminado
 exports.dejarResena = onCall(async (req) => {
   const uid = req.auth && req.auth.uid;
