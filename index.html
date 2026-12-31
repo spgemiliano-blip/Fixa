@@ -469,6 +469,8 @@ const GRATIS=2; /* trabajos que se pueden aceptar gratis; después hay que tener
 const PLANES={pro:{n:'Fix Activo',p:3990,per:'mes',dias:30,r:'Para seguir apareciendo y recibir clientes.',b:['Tu perfil sigue visible en las búsquedas de tus comunas','Recibes solicitudes y horas con Fixy sin límite','Insignia FIX en tu perfil']},dst:{n:'Fix Top',p:8990,per:'mes',dias:30,r:'Para salir de los primeros y conseguir más clientes.',b:['Todo lo de Fix Activo','Apareces entre los primeros de tu comuna','Marco de color y etiqueta FIX TOP','Fixy te recomienda primero al tomar hora']}};
 /* pago en línea con Webpay: activo en el sitio de pruebas; en fixaapp.cl se activa cuando Transbank entregue el código de comercio */
 const COBRO=['fixaapp.cl','www.fixaapp.cl','fixa-qa.netlify.app','localhost'].includes(location.hostname);
+/* Para instalar Fixa como app: solo muestra una página "Sin conexión" cuando no hay internet (ver sw.js) */
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 let avisos=[],pagosAdm=[],visitasAdm={},fuentesAdm=[],origenAdm=[],avFil='',avN=15,pagoN=10,pagoAviso='',fotosP={},fotoOk={},fotoMsg='',fotoCargando=false,fotoAcepto=false;
 let cuAdm=null,cuCarg=false,cuErr='',cuN=30; /* Quién se ha unido (solo el administrador; el servidor entrega solo nombres) */
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
